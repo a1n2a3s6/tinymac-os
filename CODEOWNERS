@@ -1,0 +1,8 @@
+# Default ownership for the repository.
+* @a1n2a3s6
+
+# Security-sensitive files and workflows require maintainer review.
+/.github/ @a1n2a3s6
+/SECURITY.md @a1n2a3s6
+/docs/SECURITY-MODEL.md @a1n2a3s6
+/LICENSE @a1n2a3s6
