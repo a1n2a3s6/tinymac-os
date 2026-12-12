@@ -159,3 +159,47 @@ Recipe schema and documentation CI passed on the prior revision. The corrected O
 4. Generate SBOM/provenance if supported by the build toolchain.
 5. Only after successful build, design protected signed GHCR publication.
 6. Research and test the supported ISO path in a disposable UEFI environment.
+
+
+## 2026-12-12 — First successful OCI image composition
+
+### Verified result
+
+- [OCI build validation run #49022264696](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022264696) completed successfully on commit `9fba4ea90d89fd0c66394aa903d4cc59d92a7e33`.
+- The BlueBuild action completed the image build with `push: false`.
+- The build log records the resolved base image as `ghcr.io/blue-build/base-images/fedora-kinoite@sha256:429bac01000220e2e9dd18ac9e48ee008dadb0f4724b91e4c6d7c022b8ae0484`.
+- BlueBuild generated the local image references `ghcr.io/a1n2a3s6/tinymac-os:pr-2-45` and `ghcr.io/a1n2a3s6/tinymac-os:1a17048-45`.
+
+### Important limitation
+
+The Buildx log explicitly warned that no output was specified and that the build result would remain only in the runner's build cache. The run therefore proves that the recipe can be composed into an image in CI, but it did **not** leave a durable OCI archive, publish an image, or provide a registry image digest. The generated references above were not pushed.
+
+### Follow-up: durable OCI archive
+
+The validation workflow was extended to use BlueBuild CLI's archive output, validate the OCI archive structure, calculate a SHA-256 checksum, write build metadata, and upload the archive as a short-retention Actions artifact. This remains non-publishing and retains read-only package permissions.
+
+- [OCI archive export run #49022703585](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022703585) — in progress at the time of this entry.
+- Workflow change: commit `3051435d05853d2eaedfb2f7b7d20c79f37abe29`.
+
+### Other CI evidence
+
+- [Recipe schema validation #49022703591](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022703591) — passed.
+- [Documentation checks #49022703606](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022703606) — passed.
+
+### Still not completed
+
+- No OCI image has been published to GHCR.
+- No durable OCI archive has yet been confirmed or uploaded.
+- No project release signing key or public verification key has been configured.
+- No SBOM/provenance attestation has been produced for a project artifact.
+- No ISO or installer has been produced.
+- No VM boot, physical-hardware boot, update test, or rollback test has been completed.
+
+### Next actions
+
+1. Complete and inspect the OCI archive export run.
+2. Record the OCI manifest digest and archive checksum from the actual artifact.
+3. Generate and inspect an SBOM for the archive.
+4. Design protected signed publication only after the artifact is validated.
+5. Generate a bootable ISO and test it in a disposable UEFI VM.
+6. Test update and rollback before any physical installation attempt.
