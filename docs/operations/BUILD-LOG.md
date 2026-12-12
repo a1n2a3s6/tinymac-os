@@ -112,3 +112,50 @@ The workflow file being committed is not evidence of a successful OCI build. The
 6. Establish a supported bootable-artifact path from the built image.
 7. Boot the project-generated artifact in a disposable UEFI VM and record logs.
 8. Test update and rollback, then publish a hardware compatibility report.
+
+
+## 2026-12-12 — First OCI build failure and pipeline hardening
+
+### First OCI build result
+
+- [Run #49021770378](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49021770378) completed with **failure**.
+- The BlueBuild CLI validated and deserialized `recipes/recipe.yml` successfully.
+- The build then failed to pull `ghcr.io/blue-build/base-images/fedora-kinoite:gts` with an HTTP authorization error from GHCR.
+- The action environment showed that its registry token/password inputs were empty. The workflow is updated to pass `github.token` using the documented `registry_token` input and grant only `packages: read`.
+
+### Corrected upstream channel
+
+The current upstream BlueBuild Base Images README lists Fedora Kinoite `latest` as Fedora 44 and `gts` as Fedora 43. The recipe now uses `latest`. This is a moving channel; the resolved digest must be captured and an explicit digest-update policy established before claiming reproducible base inputs.
+
+- [Upstream catalog](https://github.com/blue-build/base-images#images)
+
+### Signing-material log hygiene
+
+The first run's composite-action environment dump included the runner-generated temporary Cosign private-key text because the key had not been registered for log masking. This key was generated for one CI run only, the workflow used `push: false`, and no persistent project signing key or registry write token was used. Nevertheless, log hygiene is being hardened:
+
+- Generate a random per-run password and encrypt the ephemeral Cosign key.
+- Register the password and each private-key line with GitHub Actions masking before passing the key to the action.
+- Keep the key in runner-local environment only; do not commit it or create repository secrets.
+- Keep the validation workflow non-publishing.
+
+### Corrective workflow change
+
+The OCI workflow now:
+- passes `github.token` through BlueBuild's documented `registry_token` input;
+- grants `contents: read` and `packages: read` only;
+- keeps `push: false`;
+- disables persisted checkout credentials;
+- masks the ephemeral key and password before the BlueBuild action runs.
+
+### Current status
+
+Recipe schema and documentation CI passed on the prior revision. The corrected OCI workflow has been added but its retry has not yet been verified. No image has been built or published successfully, and no bootable artifact exists.
+
+### Next actions
+
+1. Run the corrected non-publishing OCI workflow and inspect its full logs.
+2. If the base manifest is accessible, finish the build and capture immutable digests.
+3. If registry authentication still fails, test public anonymous manifest access separately and inspect package visibility rather than adding broader permissions.
+4. Generate SBOM/provenance if supported by the build toolchain.
+5. Only after successful build, design protected signed GHCR publication.
+6. Research and test the supported ISO path in a disposable UEFI environment.
