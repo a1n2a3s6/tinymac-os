@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build-image:
-    name: Build image without publishing
+    name: Build and export image without publishing
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -57,7 +57,11 @@ jobs:
             printf 'COSIGN_PASSWORD=%s\n' "${signing_password}"
           } >> "$GITHUB_ENV"
 
-      - name: Build tinymac OS image (do not publish)
+      - name: Prepare OCI archive output directory
+        shell: bash
+        run: mkdir -p artifacts
+
+      - name: Build tinymac OS OCI archive (do not publish)
         uses: blue-build/github-action@v1.13
         with:
           recipe: recipe.yml
@@ -68,3 +72,38 @@ jobs:
           pr_event_number: ${{ github.event.number || 0 }}
           skip_checkout: true
           maximize_build_space: true
+          build_opts: --archive artifacts
+
+      - name: Verify OCI archive and write checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="artifacts/tinymac-os.tar.gz"
+
+          test -s "${archive}"
+          tar -tzf "${archive}" | grep -Fxq "oci-layout"
+          tar -tzf "${archive}" | grep -Fxq "index.json"
+          tar -xOzf "${archive}" index.json | jq -e '
+            .schemaVersion == 2 and
+            (.manifests | type == "array" and length > 0)
+          ' >/dev/null
+
+          sha256sum "${archive}" > artifacts/SHA256SUMS
+          {
+            printf 'source_commit=%s\n' "${GITHUB_SHA}"
+            printf 'recipe_sha256=%s\n' "$(sha256sum recipes/recipe.yml | cut -d' ' -f1)"
+            printf 'base_image=%s\n' "ghcr.io/blue-build/base-images/fedora-kinoite:latest"
+            printf 'archive_format=%s\n' "OCI image archive (gzip-compressed tar)"
+          } > artifacts/build-metadata.txt
+
+      - name: Upload verified OCI archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: tinymac-os-oci-${{ github.sha }}
+          path: |
+            artifacts/tinymac-os.tar.gz
+            artifacts/SHA256SUMS
+            artifacts/build-metadata.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
