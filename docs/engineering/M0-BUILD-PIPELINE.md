@@ -1,6 +1,6 @@
 # M0 Build Pipeline
 
-**Status:** Recipe schema validation passes. The first OCI build reached BlueBuild recipe loading but failed to authenticate to the upstream GHCR base-image manifest. The workflow is being corrected to pass a read-only registry token and to mask ephemeral signing material. No bootable tinymac OS release has been produced.
+**Status:** Recipe schema and documentation CI pass. The first corrected non-publishing OCI composition completed successfully in GitHub Actions. Buildx retained the image only in runner cache, so no durable archive or published image exists yet. A follow-up workflow is exporting and validating an OCI archive. No bootable tinymac OS release has been produced.
 
 ## Purpose
 
@@ -15,7 +15,7 @@ The first recipe lives at `recipes/recipe.yml`.
 - Image channel: `latest`, currently listed by the upstream catalog as Fedora 44. The upstream `gts` channel currently tracks Fedora 43.
 - Initial composition: signing module only; no additional user-facing packages or services yet
 
-The upstream channel is a moving tag, not an immutable reproducibility pin. After a successful pull/build, record the resolved base digest and decide on a digest-pinning/update policy before calling the build fully reproducible.
+The upstream channel is a moving tag, not an immutable reproducibility pin. The successful CI build resolved the base to `sha256:429bac01000220e2e9dd18ac9e48ee008dadb0f4724b91e4c6d7c022b8ae0484`. This is useful build evidence, but the recipe still selects a moving tag. Decide on a digest-pinning/update policy before calling the build fully reproducible.
 
 The recipe deliberately does not claim a hardware architecture before the reference machine's CPU architecture is confirmed. The first target is expected to be x86_64 if the host hardware reports an x86-64 processor.
 
@@ -53,14 +53,20 @@ The first run also printed unmasked ephemeral key material in the composite acti
 - [Upstream BlueBuild Base Images catalog](https://github.com/blue-build/base-images#images)
 - [BlueBuild GitHub Action input reference](https://blue-build.org/reference/github-action/)
 
+## First successful composition
+
+[Run #49022264696](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022264696) completed successfully with `push: false`. The log resolved the base image to `ghcr.io/blue-build/base-images/fedora-kinoite@sha256:429bac01000220e2e9dd18ac9e48ee008dadb0f4724b91e4c6d7c022b8ae0484` and generated local image tags. Buildx warned that no output was specified, so the result remained in the runner's build cache. This proves image composition only; it does not provide a durable image, a registry digest, or a bootable system.
+
+The follow-up [run #49022703585](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022703585) adds BlueBuild's `--archive` output, OCI archive structure checks, SHA-256 checksums, build metadata, and a short-retention artifact upload. It remains non-publishing.
+
 ## M0 sequence
 
 1. Validate the recipe against the official BlueBuild recipe schema.
 2. Confirm the selected upstream base-image channel from the upstream catalog.
-3. Run a clean, non-publishing OCI build in GitHub Actions.
-4. Record the resolved base digest and project image digest.
-5. Configure persistent signing and least-privilege GHCR publication on a protected branch.
-6. Generate and inspect SBOM/provenance where supported.
+3. Complete the non-publishing OCI composition in GitHub Actions. **Passed in run #49022264696.**
+4. Export and validate a durable OCI archive; record its OCI manifest digest and archive checksum.
+5. Generate and inspect SBOM/provenance where supported.
+6. Configure persistent signing and least-privilege GHCR publication on a protected branch.
 7. Establish a documented bootable-artifact path (ISO or supported installation media) from the project image.
 8. Boot the project artifact on dedicated physical hardware without overwriting an existing operating system.
 9. Test boot, display, input, networking, audio, storage visibility, update, and rollback.
