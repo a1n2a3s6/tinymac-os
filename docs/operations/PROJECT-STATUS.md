@@ -24,8 +24,8 @@ The first project-owned image definition and validation workflows are on the dra
 | Declarative image recipe | Added on draft branch | Review and merge after M0 proof |
 | Recipe schema CI | **Passed** | [Latest code-validation run #49022053944 (before this status-only update)](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022053944) |
 | Documentation CI | **Passed** | [Latest documentation run #49022054024 (before this status-only update)](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022054024) |
-| OCI build workflow | Added; corrected build **in progress** | [Current implementation build run #49022053951](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022053951); first attempt failed at GHCR authentication |
-| OCI image build | **Not yet verified** | Corrected non-publishing build is running; first attempt failed at base-manifest authorization |
+| OCI build workflow | Added; corrected build **in progress** | [OCI build workflow and latest run](https://github.com/a1n2a3s6/tinymac-os/actions/workflows/oci-build-validation.yml); first attempt failed at GHCR authentication |
+| OCI image build | **Not yet verified** | Corrected non-publishing build is being re-run; first attempt failed at base-manifest authorization |
 | Registry publication | Not configured / not claimed | Persistent signing key, public key, protected publish workflow, least-privilege permissions |
 | Bootable artifact | Not produced | Establish and test a supported image-to-ISO/install-media path |
 | VM boot | Not tested | Boot the project-generated artifact in UEFI VM |
@@ -40,7 +40,7 @@ The first project-owned image definition and validation workflows are on the dra
 - Public repository, product vision, architecture, security, licensing, and contribution documentation.
 - Initial declarative image recipe on a review branch.
 - Recipe schema validation workflow.
-- Non-publishing OCI build-validation workflow using encrypted, masked, runner-generated signing material; first run failed at upstream registry authentication; corrected retry is currently running.
+- Non-publishing OCI build-validation workflow using encrypted, masked, runner-generated signing material; first run failed at upstream registry authentication; corrected retries are running on the current branch head.
 - M0 build-pipeline and acceptance-criteria documentation.
 
 ## What does not exist yet
