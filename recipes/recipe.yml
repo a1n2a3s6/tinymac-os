@@ -8,7 +8,7 @@ version: 1
 name: tinymac-os
 description: A lightweight, developer-first and AI-native workstation operating system.
 base-image: ghcr.io/blue-build/base-images/fedora-kinoite
-image-version: "gts"
+image-version: "latest"
 
 modules:
   # Image signing is part of the image composition policy.
