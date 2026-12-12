@@ -16,6 +16,7 @@ An ambitious, open-source Linux operating-system project exploring a focused, re
 [![Status: Early design](https://img.shields.io/badge/status-early%20design-orange.svg)](ROADMAP.md)
 [![Platform: Linux](https://img.shields.io/badge/platform-Linux-black.svg)](docs/ARCHITECTURE.md)
 [![Contributions welcome](https://img.shields.io/badge/contributions-welcome-brightgreen.svg)](CONTRIBUTING.md)
+[![Documentation checks](https://github.com/a1n2a3s6/tinymac-os/actions/workflows/docs-check.yml/badge.svg)](https://github.com/a1n2a3s6/tinymac-os/actions/workflows/docs-check.yml)
 
 </div>
 
