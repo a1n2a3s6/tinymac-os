@@ -12,7 +12,7 @@ This roadmap is intentionally milestone-based. Dates will be added only when the
 - [x] Contribution, security, and licensing guidance published.
 - [x] Add the initial declarative image recipe on the M0 implementation branch.
 - [x] Confirm the upstream Fedora Kinoite `latest` channel currently tracks Fedora 44; `gts` tracks Fedora 43.
-- [x] Add a least-privilege, non-publishing OCI build-validation workflow (first run reached GHCR and failed authentication; corrected retry currently running).
+- [x] Add a least-privilege, non-publishing OCI build-validation workflow; the first corrected image composition passed in CI without publishing.
 - [ ] Validate the proposed base distribution and image-building workflow.
 - [ ] Create the first reproducible development environment.
 - [ ] Record initial hardware test targets.
@@ -22,14 +22,14 @@ This roadmap is intentionally milestone-based. Dates will be added only when the
 **Goal:** prove that the selected platform can produce a repeatable, bootable prototype before adding custom desktop or AI features.
 
 Deliverables:
-- Minimal declarative image definition. **Initial recipe and schema workflow added in draft PR #2; schema validation passed. A non-publishing OCI build workflow has been added; its first execution failed at upstream registry authentication; the corrected retry is currently running.**
-- Successful image build in CI or a documented local environment.
+- Minimal declarative image definition. **Initial recipe and schema workflow added in draft PR #2; schema validation passed.**
+- Successful image composition in CI. **Passed in [run #49022264696](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022264696); the result remained in runner cache, so durable OCI archive export is still in progress.**
 - Successful boot in a virtual machine.
 - Basic network, storage, display, and input validation.
 - Update and rollback experiment.
 - Build instructions tested by someone other than the author.
 
-Current implementation: [Draft PR #2](https://github.com/a1n2a3s6/tinymac-os/pull/2). See the [M0 build log](docs/operations/BUILD-LOG.md). The OCI build, boot, update, and rollback gates remain open; the milestone is not complete.
+Current implementation: [Draft PR #2](https://github.com/a1n2a3s6/tinymac-os/pull/2). See the [M0 build log](docs/operations/BUILD-LOG.md). The OCI archive, boot, update, and rollback gates remain open; the milestone is not complete.
 
 Exit criteria:
 - Build inputs and versions are recorded.
