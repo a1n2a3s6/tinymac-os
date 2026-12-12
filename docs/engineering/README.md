@@ -3,6 +3,7 @@
 This section defines how tinymac OS should be built, tested, measured, and validated.
 
 - [Hardware compatibility](HARDWARE-COMPATIBILITY.md)
+- [Validation matrix](VALIDATION-MATRIX.md)
 - [Performance methodology](PERFORMANCE-METHODOLOGY.md)
 - [Testing strategy](TESTING-STRATEGY.md)
 - [Build reproducibility](BUILD-REPRODUCIBILITY.md)
