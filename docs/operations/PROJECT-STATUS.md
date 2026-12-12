@@ -22,10 +22,10 @@ The first project-owned image definition and validation workflows are on the dra
 | Capability | State | Evidence / next proof |
 |---|---|---|
 | Declarative image recipe | Added on draft branch | Review and merge after M0 proof |
-| Recipe schema CI | **Passed** | [Latest run on prior revision](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49021471189); rerun after channel update |
-| Documentation CI | **Passed** | [Latest run on prior revision](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49021471250); rerun after documentation update |
-| OCI build workflow | Added; first run failed at GHCR authentication | [Run #49021770378](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49021770378); corrected retry pending |
-| OCI image build | **Failed — base manifest authorization** | Corrected workflow now passes the documented read-only registry token; retry pending |
+| Recipe schema CI | **Passed** | [Current PR-head run #49022053944](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022053944) |
+| Documentation CI | **Passed** | [Current PR-head run #49022054024](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022054024) |
+| OCI build workflow | Added; corrected build **in progress** | [Current run #49022053951](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022053951); first attempt failed at GHCR authentication |
+| OCI image build | **Not yet verified** | Corrected non-publishing build is running; first attempt failed at base-manifest authorization |
 | Registry publication | Not configured / not claimed | Persistent signing key, public key, protected publish workflow, least-privilege permissions |
 | Bootable artifact | Not produced | Establish and test a supported image-to-ISO/install-media path |
 | VM boot | Not tested | Boot the project-generated artifact in UEFI VM |
