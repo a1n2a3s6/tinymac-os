@@ -35,4 +35,5 @@ jobs:
         run: >-
           check-jsonschema
           --schemafile https://schema.blue-build.org/recipe-v1.json
+          --base-uri https://schema.blue-build.org/
           recipes/recipe.yml
