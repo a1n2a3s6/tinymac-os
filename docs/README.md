@@ -13,8 +13,8 @@ This documentation is organized around four questions: **why are we building thi
 | Building the first image | [Build plan](BUILD-PLAN.md), [platform strategy](architecture/PLATFORM-STRATEGY.md) |
 | Working on AI | [AI index](ai/README.md) |
 | Reviewing security | [Threat model](security/THREAT-MODEL.md), [AI safety](ai/AI-SAFETY.md) |
-| Testing hardware | [Hardware compatibility](engineering/HARDWARE-COMPATIBILITY.md) |
-| Improving quality | [Test strategy](engineering/TESTING-STRATEGY.md) |
+| Testing hardware | [Hardware compatibility](engineering/HARDWARE-COMPATIBILITY.md), [validation matrix](engineering/VALIDATION-MATRIX.md) |
+| Improving quality | [Test strategy](engineering/TESTING-STRATEGY.md), [performance methodology](engineering/PERFORMANCE-METHODOLOGY.md) |
 | Preparing a release | [Release engineering](operations/RELEASE-ENGINEERING.md) |
 | Contributing | [Contribution guide](../CONTRIBUTING.md), [governance](../GOVERNANCE.md) |
 
@@ -29,7 +29,6 @@ This documentation is organized around four questions: **why are we building thi
 - [Decisions](decisions/README.md) — durable records of important technical choices.
 
 ## Status language
-
 - **Implemented** — code exists in the repository.
 - **Tested** — a documented test has been run and evidence is available.
 - **Planned** — approved direction, not implemented.
@@ -40,7 +39,6 @@ This documentation is organized around four questions: **why are we building thi
 A design document is not evidence of implementation. Every document must state its status and change when reality changes.
 
 ## Documentation rules
-
 1. Prefer precise claims over marketing language.
 2. Include assumptions, trade-offs, risks, and unresolved questions.
 3. Link decisions to the relevant ADR.
