@@ -29,7 +29,7 @@ An open-source Linux platform in development for people who build software, shap
 > [!IMPORTANT]
 > **Honest project status — December 2026**
 >
-> tinymac OS is in its foundation and engineering-design phase. It is **not yet a bootable operating system**, does not publish an installer or ISO, and is not ready for daily use. This repository currently contains project documentation, architecture decisions, governance, and early quality infrastructure. Every proposed capability is labeled as such until working code and repeatable tests prove it exists.
+> tinymac OS is in its foundation and engineering-design phase. It is **not yet a bootable operating system**, does not publish an installer or ISO, and is not ready for daily use. The current M0 work introduces the first declarative image recipe and a recipe-schema validation workflow on the draft implementation branch. An actual image build, bootable artifact, and hardware validation are still pending. Every proposed capability is labeled as such until working code and repeatable tests prove it exists.
 
 <div align="center">
 
@@ -40,6 +40,18 @@ An open-source Linux platform in development for people who build software, shap
 A focused Linux foundation. A considered desktop. A developer environment that can grow with the project. AI that is powerful when invited, quiet when not, and never in control of your computer by default.
 
 </div>
+
+## Current implementation snapshot
+
+**M0 · First image foundation — in progress**
+
+- [Draft implementation PR #2](https://github.com/a1n2a3s6/tinymac-os/pull/2) contains the initial BlueBuild recipe, build-pipeline notes, and recipe-schema CI workflow.
+- The recipe currently targets the BlueBuild Fedora Kinoite base image with Fedora image version `44` and the signing module.
+- The recipe is intentionally minimal. No custom desktop, developer profile, AI runtime, installer, or bootable release is claimed.
+- Schema CI has been added but has not yet been confirmed green; no OCI image has been built or published.
+- The maintainer's current development host is Windows with 8 GB RAM and integrated graphics. The plan is to use hosted CI for resource-intensive image builds rather than assume local build capacity.
+
+Track implementation evidence in the [M0 build log](docs/operations/BUILD-LOG.md) and [project status](docs/operations/PROJECT-STATUS.md).
 
 ## 01 / The thesis
 
@@ -210,8 +222,8 @@ The table below is the source of truth for project maturity. A document describi
 |---|---|---|
 | Public repository and project charter | **Documented** | Published and reviewed |
 | Architecture and design constraints | **Documented / evolving** | ADRs updated as prototypes teach us |
-| Declarative base image | **Not implemented** | Committed build definition and successful build |
-| Bootable image | **Not available** | Reproducible artifact and VM boot evidence |
+| Declarative base image | **Initial recipe in draft PR** | Merged recipe, schema validation, and successful image build |
+| Bootable image | **Not available** | Project-generated artifact and VM boot evidence |
 | Installer and recovery flow | **Not implemented** | Tested installation and recovery path |
 | Desktop configuration | **Not implemented** | Working session tested on target hardware |
 | Developer profiles | **Not implemented** | Installable profiles and sample project validation |
