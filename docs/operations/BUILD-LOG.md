@@ -71,3 +71,44 @@ The workflow was updated to set `--base-uri https://schema.blue-build.org/`, so 
 ## Evidence policy
 
 Only mark an item complete when a workflow run, artifact, log, test report, or reviewed code change demonstrates it. Do not convert plans into claims of shipped functionality.
+
+
+## 2026-12-12 — OCI build pipeline preparation
+
+### Latest CI evidence before this change
+
+At commit `f7056daabb793bce71231a411d770d9228e32ada`, both existing checks completed successfully:
+
+- [Recipe schema validation — passed](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49021471189)
+- [Documentation checks — passed](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49021471250)
+
+### Base-image channel correction
+
+The upstream BlueBuild Base Images catalog currently lists Fedora Kinoite `latest` as Fedora 45 and `gts` as Fedora 44. The recipe now selects the `gts` channel rather than using `44` as a presumed tag. This is catalog evidence only; the actual pull and image build remain to be tested.
+
+- [Upstream BlueBuild Base Images catalog](https://github.com/blue-build/base-images#images)
+
+### OCI build validation workflow
+
+Added `.github/workflows/oci-build-validation.yml` to run the BlueBuild GitHub Action on pull requests that change the recipe/build workflow and on manual dispatch.
+
+Security boundaries for this first build stage:
+
+- The runner generates a temporary Cosign key because the BlueBuild action requires a signing-key input.
+- The key is not a persistent project release key and is not used to publish an image.
+- The action is explicitly configured with `push: false`.
+- Workflow permissions are limited to `contents: read`; there is no package-write or OIDC-token permission.
+- The action skips its own checkout because the workflow must preserve the temporary signing files created on the runner.
+
+The workflow file being committed is not evidence of a successful OCI build. The first run must complete before the build can be marked passed.
+
+### Next actions
+
+1. Confirm the updated recipe still passes schema validation.
+2. Run and inspect the non-publishing OCI build workflow.
+3. Confirm the selected base-image channel can be pulled and built successfully.
+4. Configure a persistent signing key and public verification key through GitHub Actions secrets.
+5. Add a separate protected publication workflow with least-privilege permissions.
+6. Establish a supported bootable-artifact path from the built image.
+7. Boot the project-generated artifact in a disposable UEFI VM and record logs.
+8. Test update and rollback, then publish a hardware compatibility report.
