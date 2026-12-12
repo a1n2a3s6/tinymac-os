@@ -4,7 +4,7 @@ tinymac OS is an early-stage open-source project. There are no stable releases o
 
 ## Where to ask
 
-- **How-to questions and design discussions:** [GitHub Discussions](https://github.com/a1n2a3s6/tinymac-os/discussions)
+- **How-to questions and design proposals:** [GitHub Issues](https://github.com/a1n2a3s6/tinymac-os/issues)
 - **Reproducible bugs:** [GitHub Issues](https://github.com/a1n2a3s6/tinymac-os/issues)
 - **Security vulnerabilities:** follow [SECURITY.md](SECURITY.md); do not disclose them publicly.
 - **Proposed features:** open a discussion first, especially if the proposal changes architecture or system behavior.
