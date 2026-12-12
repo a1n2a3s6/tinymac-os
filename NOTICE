@@ -1,0 +1,10 @@
+tinymac OS
+Copyright (c) 2026 tinymac OS contributors
+
+This repository contains original project documentation, design material, and (as implementation is added) original source code intended to be licensed under the Apache License, Version 2.0, unless a file or directory states otherwise.
+
+The name "tinymac OS" is a project name. This project is not affiliated with, endorsed by, or sponsored by Apple Inc. or the Fedora Project, KDE, or any other upstream project mentioned in its documentation.
+
+Third-party software, trademarks, logos, fonts, icons, model weights, datasets, and other external materials are not relicensed by this notice. Their respective owners retain their rights, and their own license and usage terms apply. A component inventory and additional attribution notices will be added before any distributable system image is published.
+
+This NOTICE file is informational and does not modify the terms of the Apache License, Version 2.0.
