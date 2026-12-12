@@ -10,6 +10,7 @@ This roadmap is intentionally milestone-based. Dates will be added only when the
 - [x] Project overview and principles documented.
 - [x] Initial architecture and security boundaries described.
 - [x] Contribution, security, and licensing guidance published.
+- [x] Add the initial declarative image recipe on the M0 implementation branch (build validation pending).
 - [ ] Validate the proposed base distribution and image-building workflow.
 - [ ] Create the first reproducible development environment.
 - [ ] Record initial hardware test targets.
@@ -19,12 +20,14 @@ This roadmap is intentionally milestone-based. Dates will be added only when the
 **Goal:** prove that the selected platform can produce a repeatable, bootable prototype before adding custom desktop or AI features.
 
 Deliverables:
-- Minimal declarative image definition.
-- Successful local image build.
+- Minimal declarative image definition. **Initial recipe added in draft PR #2; not merged or build-validated yet.**
+- Successful image build in CI or a documented local environment.
 - Successful boot in a virtual machine.
 - Basic network, storage, display, and input validation.
 - Update and rollback experiment.
 - Build instructions tested by someone other than the author.
+
+Current implementation: [Draft PR #2](https://github.com/a1n2a3s6/tinymac-os/pull/2). See the [M0 build log](docs/operations/BUILD-LOG.md). The milestone is not complete.
 
 Exit criteria:
 - Build inputs and versions are recorded.
