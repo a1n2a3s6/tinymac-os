@@ -45,6 +45,15 @@ The maintainer's current development computer is Windows with 8 GB RAM and integ
 - [BlueBuild GitHub Action reference](https://blue-build.org/reference/github-action/)
 - [BlueBuild local build guide](https://blue-build.org/how-to/local/)
 
+### CI feedback and correction
+
+The first schema-validation run (workflow run #2) failed before validating the recipe because the published BlueBuild schema contains a relative reference to `module-v1.json`. The validator treated that reference as a local file path. This was a CI schema-resolution configuration issue, not evidence that the recipe itself was invalid.
+
+The workflow was updated to set `--base-uri https://schema.blue-build.org/`, so relative schema references resolve from the schema host. A follow-up workflow run (#3) was queued for the updated branch; its result is pending at the time of this log update.
+
+- [Workflow run #2 — initial resolver failure](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49021319253)
+- [Workflow run #3 — resolver fix, pending](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49021372229)
+
 ### Next actions
 
 1. Obtain a green schema-validation run for the pull request.
