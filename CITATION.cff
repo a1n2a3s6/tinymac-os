@@ -1,0 +1,6 @@
+cff-version: 1.2.0
+message: "If you use or reference tinymac OS, please cite the project repository."
+title: "tinymac OS"
+type: software
+repository-code: "https://github.com/a1n2a3s6/tinymac-os"
+license: Apache-2.0
