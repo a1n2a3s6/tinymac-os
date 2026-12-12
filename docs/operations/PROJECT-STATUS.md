@@ -40,7 +40,7 @@ The first project-owned image definition and validation workflows are on the dra
 - Public repository, product vision, architecture, security, licensing, and contribution documentation.
 - Initial declarative image recipe on a review branch.
 - Recipe schema validation workflow.
-- Non-publishing OCI build-validation workflow using encrypted, masked, runner-generated signing material; first run failed at upstream registry authentication and a corrected retry is pending.
+- Non-publishing OCI build-validation workflow using encrypted, masked, runner-generated signing material; first run failed at upstream registry authentication; corrected retry is currently running.
 - M0 build-pipeline and acceptance-criteria documentation.
 
 ## What does not exist yet
