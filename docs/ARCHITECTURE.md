@@ -68,7 +68,7 @@ The leading direction is an image-based / atomic desktop foundation. The intent 
 - Support rollback to a known previous deployment.
 - Publish source revision and build metadata with each release.
 
-The exact base distribution and image builder remain subject to a working prototype and license review. See [ADR 0001](DECISIONS/0001-platform-foundation.md).
+The exact base distribution and image builder remain subject to a working prototype and license review. See [ADR 0001](decisions/0001-platform-foundation.md).
 
 ## 5. Developer layer
 
