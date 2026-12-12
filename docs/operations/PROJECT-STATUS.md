@@ -8,7 +8,7 @@
 
 The first project-owned image definition has been added on the draft branch `m0/first-image-foundation`.
 
-- Draft PR: [#2 — M0: add first tinymac OS image recipe](https://github.com/a1n2a3a6/tinymac-os/pull/2)
+- Draft PR: [#2 — M0: add first tinymac OS image recipe](https://github.com/a1n2a3s6/tinymac-os/pull/2)
 - Recipe: `recipes/recipe.yml`
 - Build-pipeline plan: `docs/engineering/M0-BUILD-PIPELINE.md`
 - Recipe schema workflow: `.github/workflows/recipe-validation.yml`
