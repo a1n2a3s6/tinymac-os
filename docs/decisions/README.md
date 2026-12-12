@@ -3,8 +3,8 @@
 ADRs capture decisions that are expensive to rediscover or reverse.
 
 ## Index
-- [0001 — Platform foundation](../DECISIONS/0001-platform-foundation.md)
-- [0002 — AI execution model](../DECISIONS/0002-ai-execution-model.md)
+- [0001 — Platform foundation](0001-platform-foundation.md)
+- [0002 — AI execution model](0002-ai-execution-model.md)
 - [0003 — Layered capability model](0003-layered-capability-model.md)
 - [0004 — Performance claims require evidence](0004-performance-evidence.md)
 - [0005 — Desktop customization boundary](0005-desktop-customization-boundary.md)
