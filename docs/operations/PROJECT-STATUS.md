@@ -21,7 +21,7 @@ The first project-owned image definition has been added on the draft branch `m0/
 | Capability | State | Evidence / next proof |
 |---|---|---|
 | Declarative image recipe | Added on draft branch | Merge after review; confirm upstream base tag and schema validation |
-| Recipe schema CI | Workflow committed on draft branch | Confirm a successful GitHub Actions run |
+| Recipe schema CI | **Passed** | [GitHub Actions run #3](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49021372229) |
 | OCI image build | Not run | Execute a clean CI image build |
 | Registry publication | Not configured / not claimed | Configure least-privilege permissions and signing secret |
 | Bootable artifact | Not produced | Establish and test a supported image-to-ISO/install-media path |
