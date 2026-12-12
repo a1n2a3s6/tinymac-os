@@ -48,7 +48,7 @@ A focused Linux foundation. A considered desktop. A developer environment that c
 - [Draft implementation PR #2](https://github.com/a1n2a3s6/tinymac-os/pull/2) contains the initial BlueBuild recipe, build-pipeline notes, and recipe-schema CI workflow.
 - The recipe currently targets the BlueBuild Fedora Kinoite base image with Fedora image version `44` and the signing module.
 - The recipe is intentionally minimal. No custom desktop, developer profile, AI runtime, installer, or bootable release is claimed.
-- Schema CI has been added but has not yet been confirmed green; no OCI image has been built or published.
+- BlueBuild recipe schema validation passed in [GitHub Actions run #3](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49021372229); no OCI image has been built or published.
 - The maintainer's current development host is Windows with 8 GB RAM and integrated graphics. The plan is to use hosted CI for resource-intensive image builds rather than assume local build capacity.
 
 Track implementation evidence in the [M0 build log](docs/operations/BUILD-LOG.md) and [project status](docs/operations/PROJECT-STATUS.md).
