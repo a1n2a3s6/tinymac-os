@@ -54,9 +54,13 @@ The workflow was updated to set `--base-uri https://schema.blue-build.org/`, so 
 - [Workflow run #2 — initial resolver failure](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49021319253)
 - [Workflow run #3 — schema validation passed](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49021372229)
 
+### Follow-up work item
+
+- [Issue #3 — Build the first tinymac OS OCI image in CI](https://github.com/a1n2a3s6/tinymac-os/issues/3) tracks the next engineering gate.
+
 ### Next actions
 
-1. Obtain a green schema-validation run for the pull request.
+1. Confirm the latest schema-validation and documentation workflow runs are green.
 2. Confirm the selected base-image tag and complete a clean CI image build.
 3. Configure signing material through GitHub Actions secrets; never commit private signing keys.
 4. Add a controlled image publication workflow with least-privilege permissions.
