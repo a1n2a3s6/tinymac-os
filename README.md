@@ -29,7 +29,7 @@ An open-source Linux platform in development for people who build software, shap
 > [!IMPORTANT]
 > **Honest project status — December 2026**
 >
-> tinymac OS is in its foundation and engineering-design phase. It is **not yet a bootable operating system**, does not publish an installer or ISO, and is not ready for daily use. The current M0 work introduces the first declarative image recipe and validation workflows on the draft implementation branch. Recipe schema validation passes; the first OCI build attempt failed at upstream GHCR authentication and the corrected retry is pending. A bootable artifact and hardware validation are still pending. Every proposed capability is labeled as such until working code and repeatable tests prove it exists.
+> tinymac OS is in its foundation and engineering-design phase. It is **not yet a bootable operating system**, does not publish an installer or ISO, and is not ready for daily use. The current M0 work introduces the first declarative image recipe and validation workflows on the draft implementation branch. Recipe schema and documentation checks pass, and the first non-publishing OCI image composition has succeeded in CI. The build result remained in the runner's BuildKit cache; a follow-up run is exporting and validating a durable OCI archive. No image has been published, and a bootable artifact and hardware validation are still pending. Every proposed capability is labeled as such until working code and repeatable tests prove it exists.
 
 <div align="center">
 
@@ -46,9 +46,9 @@ A focused Linux foundation. A considered desktop. A developer environment that c
 **M0 · First image foundation — in progress**
 
 - [Draft implementation PR #2](https://github.com/a1n2a3s6/tinymac-os/pull/2) contains the initial BlueBuild recipe, build-pipeline notes, recipe-schema CI, and the non-publishing OCI build-validation workflow.
-- The recipe currently targets the BlueBuild Fedora Kinoite `latest` channel (currently Fedora 44 upstream) and the signing module.
+- The recipe currently targets the BlueBuild Fedora Kinoite moving `latest` channel and the signing module. The successful build resolved the base to digest `sha256:429bac01000220e2e9dd18ac9e48ee008dadb0f4724b91e4c6d7c022b8ae0484`; the recipe is not yet digest-pinned.
 - The recipe is intentionally minimal. No custom desktop, developer profile, AI runtime, installer, or bootable release is claimed.
-- BlueBuild recipe schema validation passed in [the latest verified run](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022053944). The first non-publishing OCI build attempt [failed at upstream GHCR authentication](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49021770378); a corrected retry is being executed in [the OCI build workflow](https://github.com/a1n2a3s6/tinymac-os/actions/workflows/oci-build-validation.yml). No OCI image has yet been built or published.
+- Recipe schema validation passed in [run #49022703591](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022703591), and the first corrected non-publishing OCI composition passed in [run #49022264696](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022264696). Buildx kept that result only in runner cache; [run #49022703585](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022703585) is adding OCI archive export, validation, and artifact upload. No image has been published.
 - The maintainer's current development host is Windows with 8 GB RAM and integrated graphics. The plan is to use hosted CI for resource-intensive image builds rather than assume local build capacity.
 
 Track implementation evidence in the [M0 build log](docs/operations/BUILD-LOG.md) and [project status](docs/operations/PROJECT-STATUS.md).
