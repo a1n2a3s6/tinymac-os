@@ -1,0 +1,57 @@
+name: Build tinymac OS OCI image (validation)
+
+on:
+  pull_request:
+    paths:
+      - "recipes/**"
+      - ".github/workflows/oci-build-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oci-build-validation-${{ github.workflow }}-${{ github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build-image:
+    name: Build image without publishing
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      # This key is generated for this runner only. It is not a release key.
+      COSIGN_PASSWORD: ""
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
+        with:
+          install-dir: /usr/bin
+          use-sudo: true
+
+      - name: Generate ephemeral signing key for local build validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          cosign generate-key-pair
+          delimiter="$(openssl rand -hex 16)"
+          {
+            printf 'COSIGN_PRIVATE_KEY<<%s\n' "$delimiter"
+            cat cosign.key
+            printf '%s\n' "$delimiter"
+          } >> "$GITHUB_ENV"
+
+      - name: Build tinymac OS image (do not publish)
+        uses: blue-build/github-action@v1.13
+        with:
+          recipe: recipe.yml
+          cosign_private_key: ${{ env.COSIGN_PRIVATE_KEY }}
+          push: false
+          pr_event_number: ${{ github.event.number || 0 }}
+          skip_checkout: true
+          maximize_build_space: true
