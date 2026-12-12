@@ -13,7 +13,7 @@ The first project-owned image definition and validation workflows are on the dra
 - Build-pipeline plan: `docs/engineering/M0-BUILD-PIPELINE.md`
 - Recipe schema workflow: `.github/workflows/recipe-validation.yml`
 - OCI build validation workflow: `.github/workflows/oci-build-validation.yml`
-- Initial base: BlueBuild Fedora Kinoite base image, `gts` channel (currently Fedora 44 upstream)
+- Initial base: BlueBuild Fedora Kinoite base image, `latest` channel (currently Fedora 44 upstream)
 - Initial image module: signing policy module
 - Build host constraint: Windows, 8 GB RAM, integrated graphics; hosted CI is the preferred image-build environment.
 
@@ -24,8 +24,8 @@ The first project-owned image definition and validation workflows are on the dra
 | Declarative image recipe | Added on draft branch | Review and merge after M0 proof |
 | Recipe schema CI | **Passed** | [Latest run on prior revision](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49021471189); rerun after channel update |
 | Documentation CI | **Passed** | [Latest run on prior revision](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49021471250); rerun after documentation update |
-| OCI build workflow | Added; execution pending | Run `.github/workflows/oci-build-validation.yml` |
-| OCI image build | Not yet verified | Successful clean CI build |
+| OCI build workflow | Added; first run failed at GHCR authentication | [Run #49021770378](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49021770378); corrected retry pending |
+| OCI image build | **Failed — base manifest authorization** | Corrected workflow now passes the documented read-only registry token; retry pending |
 | Registry publication | Not configured / not claimed | Persistent signing key, public key, protected publish workflow, least-privilege permissions |
 | Bootable artifact | Not produced | Establish and test a supported image-to-ISO/install-media path |
 | VM boot | Not tested | Boot the project-generated artifact in UEFI VM |
@@ -40,7 +40,7 @@ The first project-owned image definition and validation workflows are on the dra
 - Public repository, product vision, architecture, security, licensing, and contribution documentation.
 - Initial declarative image recipe on a review branch.
 - Recipe schema validation workflow.
-- Non-publishing OCI build-validation workflow using a runner-generated temporary signing key.
+- Non-publishing OCI build-validation workflow using encrypted, masked, runner-generated signing material; first run failed at upstream registry authentication and a corrected retry is pending.
 - M0 build-pipeline and acceptance-criteria documentation.
 
 ## What does not exist yet
@@ -59,7 +59,7 @@ The first project-owned image definition and validation workflows are on the dra
 **M0 — Produce and verify the first project-owned image.**
 
 1. Revalidate the updated recipe and documentation.
-2. Complete the non-publishing OCI build in GitHub Actions.
+2. Complete the corrected non-publishing OCI build in GitHub Actions.
 3. Configure persistent signing and registry publication safely.
 4. Establish a bootable artifact path from the built image.
 5. Boot the project artifact in a disposable UEFI VM.
