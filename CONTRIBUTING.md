@@ -5,7 +5,7 @@ Thank you for considering a contribution. tinymac OS is an early-stage project, 
 ## Before you start
 
 1. Read the [README](README.md), [Architecture](docs/ARCHITECTURE.md), and [Roadmap](ROADMAP.md).
-2. Search existing issues and discussions to avoid duplicating work.
+2. Search existing issues to avoid duplicating work.
 3. For a large feature, architectural change, dependency, or user-facing behavior, open an issue or discussion before writing substantial code.
 4. Be clear about what is implemented, what is proposed, and what still needs testing.
 
@@ -89,4 +89,4 @@ Participation is subject to the [Code of Conduct](CODE_OF_CONDUCT.md). By partic
 
 ## Questions
 
-Use [GitHub Discussions](https://github.com/a1n2a3s6/tinymac-os/discussions) for design questions and [GitHub Issues](https://github.com/a1n2a3s6/tinymac-os/issues) for actionable bugs and proposals.
+Use [GitHub Issues](https://github.com/a1n2a3s6/tinymac-os/issues) for design questions, actionable bugs, and proposals. A dedicated Discussions space may be enabled as the community grows.
