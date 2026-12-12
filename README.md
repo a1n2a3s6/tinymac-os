@@ -10,7 +10,7 @@
 
 An ambitious, open-source Linux operating-system project exploring a focused, reproducible and developer-first desktop for modern software engineering and AI workloads.
 
-[Architecture](docs/ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Discussions](https://github.com/a1n2a3s6/tinymac-os/discussions)
+[Architecture](docs/ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Issues](https://github.com/a1n2a3s6/tinymac-os/issues)
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![Status: Early design](https://img.shields.io/badge/status-early%20design-orange.svg)](ROADMAP.md)
@@ -152,6 +152,8 @@ Any system-changing action must be visible, permissioned, and reversible where t
 ## Architecture at a glance
 
 The following is the **target logical architecture**, not a diagram of currently shipped components.
+
+![Conceptual tinymac OS system architecture](assets/diagrams/system-overview.svg)
 
 ```mermaid
 flowchart TB
@@ -441,6 +443,6 @@ We want this repository to earn trust through implementation. If a feature is no
 
 **tinymac OS** · Open source, built in the open.
 
-[GitHub Discussions](https://github.com/a1n2a3s6/tinymac-os/discussions) · [Report a bug](https://github.com/a1n2a3s6/tinymac-os/issues)
+[GitHub Issues](https://github.com/a1n2a3s6/tinymac-os/issues) · [Report a bug](https://github.com/a1n2a3s6/tinymac-os/issues)
 
 </div>
