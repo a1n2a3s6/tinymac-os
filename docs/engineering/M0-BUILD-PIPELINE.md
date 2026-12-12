@@ -1,6 +1,6 @@
 # M0 Build Pipeline
 
-**Status:** Initial image recipe and schema validation are in place. OCI build validation is being added; no bootable tinymac OS release has been produced yet.
+**Status:** Recipe schema validation passes. The first OCI build reached BlueBuild recipe loading but failed to authenticate to the upstream GHCR base-image manifest. The workflow is being corrected to pass a read-only registry token and to mask ephemeral signing material. No bootable tinymac OS release has been produced.
 
 ## Purpose
 
@@ -12,8 +12,10 @@ The first recipe lives at `recipes/recipe.yml`.
 
 - Image name: `tinymac-os`
 - Initial base: BlueBuild Fedora Kinoite base image
-- Image channel: `gts`, which the upstream BlueBuild Base Images catalog currently identifies as Fedora 44. The upstream `latest` channel currently tracks Fedora 45.
+- Image channel: `latest`, currently listed by the upstream catalog as Fedora 44. The upstream `gts` channel currently tracks Fedora 43.
 - Initial composition: signing module only; no additional user-facing packages or services yet
+
+The upstream channel is a moving tag, not an immutable reproducibility pin. After a successful pull/build, record the resolved base digest and decide on a digest-pinning/update policy before calling the build fully reproducible.
 
 The recipe deliberately does not claim a hardware architecture before the reference machine's CPU architecture is confirmed. The first target is expected to be x86_64 if the host hardware reports an x86-64 processor.
 
@@ -26,30 +28,50 @@ The maintainer's current development computer runs Windows with 8 GB RAM and int
 Use GitHub Actions as the first remote image-build environment. The `oci-build-validation.yml` workflow is deliberately build-only:
 
 - Pull requests and manual dispatches build from a clean checkout.
-- The runner generates a temporary Cosign key for the build; the key is not a project release credential.
-- The BlueBuild action is explicitly configured with `push: false`.
-- The workflow has only `contents: read`; it does not receive package-write or OIDC-token permissions.
-- No persistent signing secret or registry credential is required for this validation stage.
+- The runner generates an encrypted temporary Cosign key with a random password.
+- The workflow masks the password and every line of the private key before the BlueBuild composite action runs.
+- The BlueBuild action receives the GitHub token for authenticated registry reads.
+- The action is explicitly configured with `push: false`.
+- Workflow permissions are limited to `contents: read` and `packages: read`; there is no package-write or OIDC-token permission.
+- Checkout does not persist its GitHub credential in the working tree.
 
-This proves that the recipe can be composed without publishing an image. A separate protected publication workflow must be designed after a persistent signing key, public verification key, GHCR permissions, and release policy are configured. Never store signing private keys in the repository or expose them to untrusted pull-request code.
+This stage must not publish an image. A separate protected publication workflow must be designed after a persistent signing key, public verification key, GHCR write permissions, and release policy are configured. Never store signing private keys in the repository or expose them to untrusted pull-request code.
+
+## First build failure and diagnosis
+
+The first OCI validation run reached BlueBuild successfully and validated the recipe, then failed while retrieving the base-image manifest:
+
+`Not authorized: https://ghcr.io/v2/blue-build/base-images/fedora-kinoite/manifests/gts`
+
+The action's logs showed an empty registry password/token (`BB_PASSWORD` / `GH_TOKEN`). The next workflow revision passes `github.token` through the documented `registry_token` input and grants only `packages: read` for the build job.
+
+The same run also showed that the upstream channel assumption was stale: the current BlueBuild Base Images catalog lists Fedora 44 as `latest` and Fedora 43 as `gts`. The recipe now selects `latest`. This is a moving channel; the resolved digest must be captured before reproducibility can be claimed.
+
+The first run also printed unmasked ephemeral key material in the composite action's environment dump. It was a runner-generated key, not a persistent project credential, and the workflow had `push: false`; nevertheless, the workflow is being hardened to encrypt it with a random one-run password and mask its contents before invoking the action. No persistent signing key was exposed because none exists or is configured.
+
+- [First OCI build attempt — failed at upstream registry authentication](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49021770378)
+- [Upstream BlueBuild Base Images catalog](https://github.com/blue-build/base-images#images)
+- [BlueBuild GitHub Action input reference](https://blue-build.org/reference/github-action/)
 
 ## M0 sequence
 
 1. Validate the recipe against the official BlueBuild recipe schema.
 2. Confirm the selected upstream base-image channel from the upstream catalog.
 3. Run a clean, non-publishing OCI build in GitHub Actions.
-4. Configure persistent signing and least-privilege GHCR publication on a protected branch.
-5. Record the image reference, immutable digest, source commit, base-image digest, build logs, and software bill of materials where available.
-6. Establish a documented bootable-artifact path (ISO or supported installation media) from the project image.
-7. Boot the project artifact on dedicated physical hardware without overwriting an existing operating system.
-8. Test boot, display, input, networking, audio, storage visibility, update, and rollback.
-9. Publish no compatibility claim until the test is repeatable and recorded.
+4. Record the resolved base digest and project image digest.
+5. Configure persistent signing and least-privilege GHCR publication on a protected branch.
+6. Generate and inspect SBOM/provenance where supported.
+7. Establish a documented bootable-artifact path (ISO or supported installation media) from the project image.
+8. Boot the project artifact on dedicated physical hardware without overwriting an existing operating system.
+9. Test boot, display, input, networking, audio, storage visibility, update, and rollback.
+10. Publish no compatibility claim until the test is repeatable and recorded.
 
 ## Acceptance criteria
 
 - Recipe schema validation passes.
 - CI can validate the recipe from a clean checkout.
 - CI builds the image from a clean checkout without publishing from pull-request workflows.
+- The resolved base and output image digests are recorded.
 - Image signing and publication are configured without committing secrets.
 - The exact image digest and source revision are recorded for published builds.
 - A project-generated bootable artifact reaches a usable desktop on a documented test machine.
