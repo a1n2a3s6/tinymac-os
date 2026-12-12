@@ -1,7 +1,7 @@
 ---
 # yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
 
-# First reproducible tinymac OS image definition.
+# First tinymac OS image definition.
 # This is an initial engineering baseline, not the finished product.
 
 version: 1
@@ -9,10 +9,8 @@ name: tinymac-os
 description: A lightweight, developer-first and AI-native workstation operating system.
 base-image: ghcr.io/blue-build/base-images/fedora-kinoite
 image-version: "44"
-platforms:
-  - linux/amd64
 
 modules:
-  # Establish the image signing policy. Release signing credentials and
-  # publication are configured separately in the CI pipeline.
+  # Image signing is part of the image composition policy.
+  # CI signing credentials must be configured as repository secrets.
   - type: signing
