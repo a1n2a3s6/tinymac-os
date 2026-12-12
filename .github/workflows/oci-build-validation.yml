@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: oci-build-validation-${{ github.workflow }}-${{ github.ref || github.run_id }}
@@ -21,12 +22,12 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read
-    env:
-      # This key is generated for this runner only. It is not a release key.
-      COSIGN_PASSWORD: ""
+      packages: read
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Install Cosign
         uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
@@ -34,16 +35,26 @@ jobs:
           install-dir: /usr/bin
           use-sudo: true
 
-      - name: Generate ephemeral signing key for local build validation
+      - name: Generate masked, ephemeral signing material
         shell: bash
         run: |
           set -euo pipefail
-          cosign generate-key-pair
+
+          signing_password="$(openssl rand -hex 32)"
+          echo "::add-mask::${signing_password}"
+          COSIGN_PASSWORD="${signing_password}" cosign generate-key-pair
+
+          # Mask every line because the composite action emits its step environment.
+          while IFS= read -r line; do
+            [[ -z "${line}" ]] || echo "::add-mask::${line}"
+          done < cosign.key
+
           delimiter="$(openssl rand -hex 16)"
           {
-            printf 'COSIGN_PRIVATE_KEY<<%s\n' "$delimiter"
+            printf 'COSIGN_PRIVATE_KEY<<%s\n' "${delimiter}"
             cat cosign.key
-            printf '%s\n' "$delimiter"
+            printf '%s\n' "${delimiter}"
+            printf 'COSIGN_PASSWORD=%s\n' "${signing_password}"
           } >> "$GITHUB_ENV"
 
       - name: Build tinymac OS image (do not publish)
@@ -51,6 +62,8 @@ jobs:
         with:
           recipe: recipe.yml
           cosign_private_key: ${{ env.COSIGN_PRIVATE_KEY }}
+          registry_username: ${{ github.repository_owner }}
+          registry_token: ${{ github.token }}
           push: false
           pr_event_number: ${{ github.event.number || 0 }}
           skip_checkout: true
