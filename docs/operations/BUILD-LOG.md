@@ -1,5 +1,8 @@
 # M0 Build Log
 
+> **Current evidence snapshot (2026-12-14):** OCI archive export and SPDX/CycloneDX SBOM generation passed in [run #49380816256](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49380816256). ISO generation passed in [run #49380816182](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49380816182), but its upload was skipped because the boot-catalog validator used the wrong xorriso output pattern. The report contains BIOS and UEFI entries. The validator and base-image digest guard have been corrected in the latest draft-branch revision; rerun and VM usability proof are still pending.
+
+
 This log records implementation changes and test evidence. It deliberately distinguishes source changes from successful builds and runtime validation.
 
 ## 2026-12-12 — First image foundation
@@ -203,3 +206,30 @@ The validation workflow was extended to use BlueBuild CLI's archive output, vali
 4. Design protected signed publication only after the artifact is validated.
 5. Generate a bootable ISO and test it in a disposable UEFI VM.
 6. Test update and rollback before any physical installation attempt.
+
+
+## 2026-12-14 — OCI/SBOM success, ISO validator correction, and UEFI smoke capture
+
+### Verified before this revision
+
+- [OCI archive + SBOM run #49380816256](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49380816256) completed successfully. It exported an OCI archive, validated the OCI layout and manifest index, generated SPDX and CycloneDX SBOMs, checked their files, and uploaded the artifact.
+- [ISO run #49380816182](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49380816182) successfully generated a 5.2 GB ISO.
+- The ISO log's xorriso report explicitly lists an El Torito BIOS boot image and an El Torito UEFI boot image. The job failed because the validator searched for a number on the `El Torito images:` header line, while xorriso prints the entries on following `El Torito boot img :` lines. This was a validator false-negative, not evidence that the catalog was absent.
+- The ISO upload step was skipped because validation exited early. No downloadable ISO artifact was produced by that run.
+- No usable live desktop, installer, update, rollback, or physical-hardware test has yet been demonstrated.
+
+### Corrective changes in this revision
+
+- The ISO validator now checks for both explicit BIOS and UEFI `El Torito boot img` entries.
+- The ISO artifact includes the boot-catalog report, file-type report, checksum, and build metadata.
+- A reviewed Fedora Kinoite version/digest lock was added. OCI and ISO workflows resolve the tag with Skopeo and fail closed if the resolved manifest digest differs from the lock.
+- The recipe now names the tested Fedora 45 version tag rather than relying on the moving `latest` tag.
+- The ISO workflow adds a disposable OVMF/QEMU boot-attempt capture. A running QEMU process is deliberately not described as proof of a usable desktop; its logs and monitor status are retained for inspection.
+
+### Next evidence required
+
+1. Re-run recipe, documentation, OCI/SBOM, and ISO workflows on this revision.
+2. Confirm the base-image digest lock matches the upstream `45` tag; if it does not, stop and review the new digest rather than silently updating it.
+3. Confirm ISO and OCI artifacts upload successfully and independently check their SHA-256 files.
+4. Inspect QEMU evidence and demonstrate the live environment or installer in a disposable VM.
+5. Record device, network, storage, display, input, update, and rollback results before considering M0 complete.

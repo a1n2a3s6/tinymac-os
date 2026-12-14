@@ -82,6 +82,21 @@ jobs:
           sudo install -m 0755 /tmp/bluebuild /usr/local/bin/bluebuild
           bluebuild --version
 
+      - name: Verify the locked Fedora Kinoite base image digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          source config/base-image.lock
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends skopeo
+          base_ref="${BASE_IMAGE}:${IMAGE_VERSION}"
+          resolved_digest="$(skopeo inspect --format '{{.Digest}}' "docker://${base_ref}")"
+          printf 'base_ref=%s\\nexpected_digest=%s\\nresolved_digest=%s\\n' "${base_ref}" "${BASE_IMAGE_DIGEST}" "${resolved_digest}" | tee artifacts/base-image-resolution.txt
+          if [[ "${resolved_digest}" != "${BASE_IMAGE_DIGEST}" ]]; then
+            echo "::error::Base image digest drift detected. Update config/base-image.lock through review."
+            exit 1
+          fi
+
       - name: Generate ISO from the validated local recipe
         shell: bash
         env:
@@ -118,7 +133,8 @@ jobs:
           grep -Eiq 'ISO 9660' artifacts/iso-file-type.txt
           xorriso -indev artifacts/tinymac-os.iso -toc
           xorriso -indev artifacts/tinymac-os.iso -report_el_torito plain | tee artifacts/boot-catalog-report.txt
-          grep -Eiq 'El Torito images[[:space:]]*:[[:space:]]*[1-9]' artifacts/boot-catalog-report.txt
+          grep -Eiq 'El Torito boot img[[:space:]]*:[[:space:]]*[0-9]+[[:space:]]+BIOS' artifacts/boot-catalog-report.txt
+          grep -Eiq 'El Torito boot img[[:space:]]*:[[:space:]]*[0-9]+[[:space:]]+UEFI' artifacts/boot-catalog-report.txt
 
           iso_sha256="$(sha256sum artifacts/tinymac-os.iso | cut -d' ' -f1)"
           printf '%s  %s\n' "${iso_sha256}" "tinymac-os.iso" > artifacts/SHA256SUMS
@@ -132,6 +148,50 @@ jobs:
           cat artifacts/SHA256SUMS
           cat artifacts/build-metadata.txt
 
+      - name: Capture a disposable UEFI QEMU boot attempt
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends qemu-system-x86 ovmf socat
+          ovmf_code="/usr/share/OVMF/OVMF_CODE_4M.fd"
+          ovmf_vars_template="/usr/share/OVMF/OVMF_VARS_4M.fd"
+          test -s "${ovmf_code}"
+          test -s "${ovmf_vars_template}"
+          cp "${ovmf_vars_template}" artifacts/OVMF_VARS.fd
+
+          qemu-system-x86_64 \\
+            -machine q35,accel=tcg \\
+            -cpu max \\
+            -m 4096 \\
+            -smp 2 \\
+            -drive if=pflash,format=raw,readonly=on,file="${ovmf_code}" \\
+            -drive if=pflash,format=raw,file=artifacts/OVMF_VARS.fd \\
+            -cdrom artifacts/tinymac-os.iso \\
+            -boot order=d \\
+            -display none \\
+            -serial file:artifacts/qemu-serial.log \\
+            -monitor unix:/tmp/tinymac-qemu-monitor,server,nowait \\
+            -no-reboot -no-shutdown \\
+            > artifacts/qemu-stderr.log 2>&1 &
+          qemu_pid=$!
+          cleanup() {
+            kill "${qemu_pid}" 2>/dev/null || true
+            wait "${qemu_pid}" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          for attempt in $(seq 1 30); do
+            [[ -S /tmp/tinymac-qemu-monitor ]] && break
+            kill -0 "${qemu_pid}"
+            sleep 1
+          done
+          test -S /tmp/tinymac-qemu-monitor
+          sleep 90
+          kill -0 "${qemu_pid}"
+          printf 'info status\\n' | socat - UNIX-CONNECT:/tmp/tinymac-qemu-monitor > artifacts/qemu-monitor-status.txt
+          printf 'QEMU remained running for 90 seconds with OVMF and the generated ISO attached. This is a boot-attempt capture, not proof that the live desktop reached a usable state.\\n' > artifacts/qemu-test-result.txt
+
       - name: Upload verified ISO and metadata
         uses: actions/upload-artifact@v4
         with:
@@ -142,6 +202,7 @@ jobs:
             artifacts/build-metadata.txt
             artifacts/iso-file-type.txt
             artifacts/boot-catalog-report.txt
+            artifacts/base-image-resolution.txt
           if-no-files-found: error
           compression-level: 0
           retention-days: 7

@@ -1,70 +1,75 @@
 # Project Status
 
-**Last updated:** 2026-12-12  
-**Stage:** M0 — first image composition passed; artifact and boot validation in progress  
-**Release status:** No bootable image or installer published.
+**Last updated:** 2026-12-14  
+**Stage:** M0 — OCI archive/SBOM pipeline passed; ISO generation and boot validation are being hardened.  
+**Release status:** No installer or public OS release is available. The ISO is a CI validation artifact only and has not yet passed a usable-desktop VM test.
 
 ## Current implementation
 
-The first project-owned image definition and validation workflows are on the draft branch `m0/first-image-foundation`.
+The first project-owned image definition and validation workflows remain on the draft branch [`m0/first-image-foundation`](https://github.com/a1n2a3s6/tinymac-os/tree/m0/first-image-foundation).
 
 - Draft PR: [#2 — M0: add first tinymac OS image recipe](https://github.com/a1n2a3s6/tinymac-os/pull/2)
 - Recipe: `recipes/recipe.yml`
-- Build-pipeline plan: `docs/engineering/M0-BUILD-PIPELINE.md`
-- Recipe schema workflow: `.github/workflows/recipe-validation.yml`
-- OCI build validation workflow: `.github/workflows/oci-build-validation.yml`
-- Initial base: BlueBuild Fedora Kinoite base image, moving `latest` channel; the successful CI build resolved it to digest `sha256:429bac01000220e2e9dd18ac9e48ee008dadb0f4724b91e4c6d7c022b8ae0484`
-- Initial image module: signing policy module
-- Build host constraint: Windows, 8 GB RAM, integrated graphics; hosted CI is the preferred image-build environment.
+- Base-image lock: `config/base-image.lock`
+- OCI validation: `.github/workflows/oci-build-validation.yml`
+- ISO validation: `.github/workflows/iso-build-validation.yml`
+- Base image: BlueBuild Fedora Kinoite, version tag `45`, guarded by the reviewed digest in `config/base-image.lock`.
+- The lock is a fail-closed digest check: a tag moving to a different manifest stops CI until a reviewed lock update is committed.
+- BlueBuild CLI used by the ISO workflow: `v0.9.42`.
 
 ## Evidence ledger
 
 | Capability | State | Evidence / next proof |
 |---|---|---|
-| Declarative image recipe | Added on draft branch | Review and merge after M0 proof |
-| Recipe schema CI | **Passed** | [Run #49022703591](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022703591) |
-| Documentation CI | **Passed** | [Run #49022703606](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022703606) |
-| OCI build workflow | **Passed** with non-publishing composition | [Successful run #49022264696](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022264696); build stayed in runner cache only |
-| OCI image build | **Composition passed; durable artifact pending** | [Archive export run #49022703585](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022703585) is adding archive verification and artifact upload |
-| Registry publication | Not configured / not claimed | Persistent signing key, public key, protected publish workflow, least-privilege permissions |
-| Bootable artifact | Not produced | Establish and test a supported image-to-ISO/install-media path |
-| VM boot | Not tested | Boot the project-generated artifact in UEFI VM |
-| Physical hardware | Not tested | Hardware report after artifact boot |
-| Update / rollback | Not tested | Record repeatable update and rollback experiment |
-| Desktop customization | Not implemented | Deferred until base image proof |
-| Developer profile | Not implemented | Deferred to M1 |
-| AI integration | Not implemented | Deferred to M3 |
+| Declarative image recipe | Implemented on draft branch | Review and merge after M0 acceptance |
+| Recipe schema validation | Passed in prior CI | [Run #49370407590](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49370407590) |
+| Documentation validation | Passed in prior CI | [Run #49370407420](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49370407420) |
+| OCI image composition and archive export | Passed | [Run #49380816256](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49380816256) |
+| SPDX + CycloneDX SBOM generation | Passed | Included in [OCI run #49380816256](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49380816256) |
+| ISO generation | Passed once | [Run #49380816182](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49380816182); ISO created, about 5.2 GB |
+| ISO boot-catalog validation | Previous validator false-negative | The log contains both BIOS and UEFI El Torito entries; the old grep expected the wrong output format. Corrected validator is in the current branch revision and awaits CI rerun. |
+| ISO artifact upload | Not yet verified | Previous run skipped upload after the false-negative; next run must publish ISO, checksum, and metadata as a short-retention Actions artifact. |
+| QEMU UEFI boot attempt | Not yet verified | Current workflow adds an OVMF/QEMU capture; remaining alive is only a smoke-test signal, not proof of a working live desktop. |
+| Usable live desktop / installer | Not verified | Requires inspection of boot evidence and successful interaction in the VM. |
+| Registry publication | Not configured | No persistent release key, public verification key, or GHCR publish workflow. |
+| Physical hardware | Not tested | Deferred until VM boot is proven. |
+| Update / rollback | Not tested | Required before any installation or release claim. |
+| Desktop customization / developer profile / AI integration | Not implemented | Deferred beyond M0. |
+
+## Artifact and integrity notes
+
+- The successful OCI workflow generated an OCI archive and both SPDX and CycloneDX SBOMs. Its artifact is a temporary GitHub Actions artifact, not a GHCR release.
+- The OCI artifact's ZIP checksum identifies the downloaded Actions artifact; it is not interchangeable with the OCI manifest digest or the checksum of the archive inside it.
+- The first ISO build produced an ISO 9660 image with an El Torito catalog containing BIOS and UEFI entries. The workflow failed only because its validator parsed the xorriso table incorrectly; the ISO was not uploaded by that run.
+- The base-image digest lock makes upstream tag drift visible and fail-closed. It does not make the whole build bit-for-bit reproducible: package repositories, modules, build tools, and timestamps may still vary.
 
 ## What exists
 
-- Public repository, product vision, architecture, security, licensing, and contribution documentation.
-- Initial declarative image recipe on a review branch.
-- Recipe schema validation workflow.
-- Non-publishing OCI build-validation workflow using encrypted, masked, runner-generated signing material; first complete image composition passed, but Buildx retained the result only in runner cache. An OCI archive export and verification run is now in progress.
-- M0 build-pipeline and acceptance-criteria documentation.
+- Public project repository and extensive architecture, security, product, and operations documentation.
+- Declarative BlueBuild image recipe.
+- Recipe-schema and documentation CI.
+- Non-publishing OCI archive build with checksum verification and SPDX/CycloneDX SBOMs.
+- ISO generation workflow with BIOS/UEFI catalog validation and a disposable UEFI QEMU smoke-capture step.
+- Reviewed base-image version and digest lock.
 
 ## What does not exist yet
 
-- A durable, downloadable or published tinymac OCI image artifact; CI composition has passed, but the result was not exported from BuildKit.
-- A published or independently verifiable tinymac image.
-- A bootable ISO or installer.
-- A customized desktop session.
-- An implemented developer profile.
-- An AI provider adapter or local inference integration.
-- Hardware compatibility evidence or performance benchmark results.
-- Published signed release artifacts.
+- A public GHCR image or stable release.
+- A verified installer or usable live desktop.
+- A completed VM acceptance test.
+- Physical-hardware compatibility evidence.
+- Update and rollback test results.
+- Customized desktop, developer profiles, or implemented AI integrations.
+- Performance benchmarks or claims.
 
-## Current priority
+## M0 acceptance gates
 
-**M0 — Produce and verify the first project-owned image.**
-
-1. Complete the non-publishing OCI archive export and verify its manifest digest and checksum.
-2. Generate and inspect an SBOM for the exported image.
-3. Configure persistent signing and protected registry publication only after artifact validation.
-4. Establish a bootable ISO path from the verified image.
-5. Boot the project artifact in a disposable UEFI VM.
-6. Test update and rollback before any physical installation attempt.
+1. Recipe schema and documentation checks pass.
+2. OCI archive and both SBOM formats pass validation and are uploaded with checksums.
+3. ISO is generated, ISO 9660 and both BIOS/UEFI boot entries are verified, and the ISO artifact is uploaded.
+4. Disposable UEFI VM evidence is inspected; a usable live session or installer is demonstrated, not merely a running QEMU process.
+5. Network, storage, display, keyboard, update, and rollback tests are recorded before any release decision.
 
 ## Reporting rule
 
-Update this file when milestones change. Link commits, workflow runs, logs, artifacts, and issues. A recipe is not a successful build; a successful build is not a boot test; a boot test is not a release. Aspirational language is not proof of completion.
+A recipe is not a successful build. A successful build is not a boot test. A boot attempt is not a usable desktop. A CI artifact is not a release. Update this ledger only when a workflow run, artifact, log, or repeatable test proves the claim.

@@ -1,0 +1,5 @@
+# Immutable base-image input for the M0 validation baseline.
+# Update this digest only through a reviewed change after checking the upstream tag.
+BASE_IMAGE=ghcr.io/blue-build/base-images/fedora-kinoite
+IMAGE_VERSION=45
+BASE_IMAGE_DIGEST=sha256:429bac01000220e2e9dd18ac9e48ee008dadb0f4724b91e4c6d7c022b8ae0484

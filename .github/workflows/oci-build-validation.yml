@@ -57,6 +57,21 @@ jobs:
             printf 'COSIGN_PASSWORD=%s\n' "${signing_password}"
           } >> "$GITHUB_ENV"
 
+      - name: Verify the locked Fedora Kinoite base image digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          source config/base-image.lock
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends skopeo
+          base_ref="${BASE_IMAGE}:${IMAGE_VERSION}"
+          resolved_digest="$(skopeo inspect --format '{{.Digest}}' "docker://${base_ref}")"
+          printf 'base_ref=%s\\nexpected_digest=%s\\nresolved_digest=%s\\n' "${base_ref}" "${BASE_IMAGE_DIGEST}" "${resolved_digest}"
+          if [[ "${resolved_digest}" != "${BASE_IMAGE_DIGEST}" ]]; then
+            echo "::error::Base image digest drift detected. Update config/base-image.lock through review."
+            exit 1
+          fi
+
       - name: Prepare OCI archive output directory
         shell: bash
         run: mkdir -p artifacts

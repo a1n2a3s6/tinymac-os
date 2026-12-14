@@ -43,15 +43,16 @@ A focused Linux foundation. A considered desktop. A developer environment that c
 
 ## Current implementation snapshot
 
-**M0 · First image foundation — in progress**
+**M0 · First image foundation — validation in progress**
 
-- [Draft implementation PR #2](https://github.com/a1n2a3s6/tinymac-os/pull/2) contains the initial BlueBuild recipe, build-pipeline notes, recipe-schema CI, and the non-publishing OCI build-validation workflow.
-- The recipe currently targets the BlueBuild Fedora Kinoite moving `latest` channel and the signing module. The successful build resolved the base to digest `sha256:429bac01000220e2e9dd18ac9e48ee008dadb0f4724b91e4c6d7c022b8ae0484`; the recipe is not yet digest-pinned.
-- The recipe is intentionally minimal. No custom desktop, developer profile, AI runtime, installer, or bootable release is claimed.
-- Recipe schema validation passed in [run #49022703591](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022703591), and the first corrected non-publishing OCI composition passed in [run #49022264696](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022264696). Buildx kept that result only in runner cache; [run #49022703585](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49022703585) is adding OCI archive export, validation, and artifact upload. No image has been published.
-- The maintainer's current development host is Windows with 8 GB RAM and integrated graphics. The plan is to use hosted CI for resource-intensive image builds rather than assume local build capacity.
+- [Draft implementation PR #2](https://github.com/a1n2a3s6/tinymac-os/pull/2) contains the BlueBuild recipe and non-publishing image pipelines.
+- The recipe targets BlueBuild Fedora Kinoite version `45`; `config/base-image.lock` records the expected upstream manifest digest. CI resolves the tag and fails if the digest drifts.
+- OCI archive export and SPDX/CycloneDX SBOM generation passed in [run #49380816256](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49380816256). This is a temporary Actions artifact, not a published GHCR image.
+- ISO generation produced a 5.2 GB ISO in [run #49380816182](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49380816182). Its xorriso report contains BIOS and UEFI boot entries, but a false-negative validator prevented artifact upload. The validator has been corrected; the rerun and artifact upload are pending.
+- A QEMU/OVMF boot-attempt capture is being added. A running VM process alone will not be treated as proof of a usable live desktop.
+- No customized desktop, installer, developer profile, AI runtime, public release, or hardware compatibility claim is being made.
 
-Track implementation evidence in the [M0 build log](docs/operations/BUILD-LOG.md) and [project status](docs/operations/PROJECT-STATUS.md).
+Track evidence in the [M0 build log](docs/operations/BUILD-LOG.md) and [project status](docs/operations/PROJECT-STATUS.md).
 
 ## 01 / The thesis
 
