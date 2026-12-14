@@ -143,6 +143,8 @@ jobs:
             printf 'bluebuild_cli_version=%s\n' "v0.9.42"
             printf 'iso_sha256=%s\n' "${iso_sha256}"
             printf 'iso_format=%s\n' "ISO 9660 with El Torito boot catalog"
+            printf 'base_image=%s:%s\n' "${BASE_IMAGE}" "${IMAGE_VERSION}"
+            printf 'base_image_expected_digest=%s\n' "${BASE_IMAGE_DIGEST}"
           } > artifacts/build-metadata.txt
           cat artifacts/SHA256SUMS
           cat artifacts/build-metadata.txt
