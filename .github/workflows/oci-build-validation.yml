@@ -71,6 +71,7 @@ jobs:
             echo "::error::Base image digest drift detected. Update config/base-image.lock through review."
             exit 1
           fi
+          printf 'BASE_IMAGE=%s\nIMAGE_VERSION=%s\nBASE_IMAGE_DIGEST=%s\n' "${BASE_IMAGE}" "${IMAGE_VERSION}" "${BASE_IMAGE_DIGEST}" >> "$GITHUB_ENV"
 
       - name: Prepare OCI archive output directory
         shell: bash
