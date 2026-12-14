@@ -13,7 +13,7 @@ permissions:
   packages: read
 
 concurrency:
-  group: oci-build-validation-${{ github.workflow }}-${{ github.ref || github.run_id }}
+  group: oci-build-validation-${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
