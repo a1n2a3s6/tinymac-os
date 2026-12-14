@@ -29,7 +29,7 @@ The first project-owned image definition and validation workflows remain on the 
 | ISO generation | Passed once | [Run #49380816182](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49380816182); ISO created, about 5.2 GB |
 | ISO boot-catalog validation | Previous validator false-negative | The log contains both BIOS and UEFI El Torito entries; the old grep expected the wrong output format. Corrected validator is in the current branch revision and awaits CI rerun. |
 | ISO artifact upload | Not yet verified | Previous run skipped upload after the false-negative; next run must publish ISO, checksum, and metadata as a short-retention Actions artifact. |
-| QEMU UEFI boot attempt | Not yet verified | Current workflow adds an OVMF/QEMU capture; remaining alive is only a smoke-test signal, not proof of a working live desktop. |
+| QEMU UEFI boot attempt | First attempt failed; command quoting fixed and rerun pending | The first run stopped because doubled shell continuation characters were passed as a literal argument. The ISO and boot-catalog checks had already passed. |
 | Usable live desktop / installer | Not verified | Requires inspection of boot evidence and successful interaction in the VM. |
 | Registry publication | Not configured | No persistent release key, public verification key, or GHCR publish workflow. |
 | Physical hardware | Not tested | Deferred until VM boot is proven. |

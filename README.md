@@ -48,7 +48,7 @@ A focused Linux foundation. A considered desktop. A developer environment that c
 - [Draft implementation PR #2](https://github.com/a1n2a3s6/tinymac-os/pull/2) contains the BlueBuild recipe and non-publishing image pipelines.
 - The recipe targets BlueBuild Fedora Kinoite version `45`; `config/base-image.lock` records the expected upstream manifest digest. CI resolves the tag and fails if the digest drifts.
 - OCI archive export and SPDX/CycloneDX SBOM generation passed in [run #49380816256](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49380816256). This is a temporary Actions artifact, not a published GHCR image.
-- ISO generation produced a 5.2 GB ISO in [run #49380816182](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49380816182). Its xorriso report contains BIOS and UEFI boot entries, but a false-negative validator prevented artifact upload. The validator has been corrected; the rerun and artifact upload are pending.
+- ISO generation produced a 5.2 GB ISO in [run #49380816182](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49380816182). Its xorriso report contains BIOS and UEFI boot entries, but a false-negative validator prevented artifact upload. The validator passed in the latest run, but the QEMU smoke step failed due to shell argument quoting. That command has been corrected; the rerun and ISO artifact upload are pending.
 - A QEMU/OVMF boot-attempt capture is being added. A running VM process alone will not be treated as proof of a usable live desktop.
 - No customized desktop, installer, developer profile, AI runtime, public release, or hardware compatibility claim is being made.
 

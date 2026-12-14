@@ -238,3 +238,18 @@ The validation workflow was extended to use BlueBuild CLI's archive output, vali
 ### Base-image lock correction from CI
 
 The first digest-lock attempt intentionally stopped both OCI and ISO jobs: Skopeo resolved `ghcr.io/blue-build/base-images/fedora-kinoite:45` to `sha256:eb3ca26dcd28aca03f82d7556fb8cd65560bcd4ea12cb80cee89c6a3cdd3617e`, while the initially recorded digest belonged to a different upstream image reference. The lock now records the observed `45` tag digest. The check also creates the artifacts directory before writing its resolution report, and the report uses real newline separators. No build result is accepted from the rejected run.
+
+
+## 2026-12-14 — OCI passed; ISO validation passed; QEMU command corrected
+
+### Latest CI evidence
+
+- [OCI build run #49392330394](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49392330394) completed successfully on commit `cfdecff056f68d12a34e49d1db8196924d966081`.
+- OCI archive verification and SPDX/CycloneDX SBOM generation passed; artifact upload succeeded. Artifact: `tinymac-os-oci-8f422e9d7513c16d98a835cb5eee093ad6ef82ef`, 4,322,368,424 bytes, SHA-256 `a0f74d343e5cc2618a3167222ee31ae2f76783f58137a08393aaaeced86d125c`. Temporary Actions artifact expires 2026-12-21.
+- [ISO run #49392330551](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49392330551) successfully generated the ISO and passed ISO 9660 and explicit BIOS/UEFI El Torito catalog checks.
+- Its QEMU step failed before VM launch: the shell command contained doubled backslashes, so QEMU received a literal backslash as an argument. Consequently no ISO artifact was uploaded by this run.
+- The QEMU command is now expressed as a Bash argument array to avoid YAML/shell line-continuation escaping. The monitor output is checked for a running VM state, and diagnostic logs are configured for artifact upload.
+
+### Remaining proof
+
+A passing QEMU smoke test demonstrates only that the firmware/VM launch path stays alive with the ISO attached. It does not prove the live desktop is usable. The next acceptance step remains inspecting VM output and demonstrating a live session or installer, followed by device/network/storage/update/rollback tests.

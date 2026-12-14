@@ -156,20 +156,22 @@ jobs:
           test -s "${ovmf_vars_template}"
           cp "${ovmf_vars_template}" artifacts/OVMF_VARS.fd
 
-          qemu-system-x86_64 \\
-            -machine q35,accel=tcg \\
-            -cpu max \\
-            -m 4096 \\
-            -smp 2 \\
-            -drive if=pflash,format=raw,readonly=on,file="${ovmf_code}" \\
-            -drive if=pflash,format=raw,file=artifacts/OVMF_VARS.fd \\
-            -cdrom artifacts/tinymac-os.iso \\
-            -boot order=d \\
-            -display none \\
-            -serial file:artifacts/qemu-serial.log \\
-            -monitor unix:/tmp/tinymac-qemu-monitor,server,nowait \\
-            -no-reboot -no-shutdown \\
-            > artifacts/qemu-stderr.log 2>&1 &
+          qemu_args=(
+            -machine q35,accel=tcg
+            -cpu max
+            -m 4096
+            -smp 2
+            -drive "if=pflash,format=raw,readonly=on,file=${ovmf_code}"
+            -drive "if=pflash,format=raw,file=artifacts/OVMF_VARS.fd"
+            -cdrom artifacts/tinymac-os.iso
+            -boot order=d
+            -display none
+            -serial file:artifacts/qemu-serial.log
+            -monitor unix:/tmp/tinymac-qemu-monitor,server,nowait
+            -no-reboot
+            -no-shutdown
+          )
+          qemu-system-x86_64 "${qemu_args[@]}" > artifacts/qemu-stderr.log 2>&1 &
           qemu_pid=$!
           cleanup() {
             kill "${qemu_pid}" 2>/dev/null || true
@@ -185,8 +187,9 @@ jobs:
           test -S /tmp/tinymac-qemu-monitor
           sleep 90
           kill -0 "${qemu_pid}"
-          printf 'info status\n' | socat - UNIX-CONNECT:/tmp/tinymac-qemu-monitor > artifacts/qemu-monitor-status.txt
-          printf 'QEMU remained running for 90 seconds with OVMF and the generated ISO attached. This is a boot-attempt capture, not proof that the live desktop reached a usable state.\n' > artifacts/qemu-test-result.txt
+          printf 'info status\n' | socat -T 5 - UNIX-CONNECT:/tmp/tinymac-qemu-monitor > artifacts/qemu-monitor-status.txt
+          grep -Eiq 'VM status:[[:space:]]*running|status:[[:space:]]*running' artifacts/qemu-monitor-status.txt
+          printf 'QEMU remained running for 90 seconds with OVMF and the generated ISO attached. This is a boot-attempt smoke test, not proof that the live desktop reached a usable state.\n' > artifacts/qemu-test-result.txt
 
       - name: Upload verified ISO and metadata
         uses: actions/upload-artifact@v4
@@ -199,6 +202,11 @@ jobs:
             artifacts/iso-file-type.txt
             artifacts/boot-catalog-report.txt
             artifacts/base-image-resolution.txt
+            artifacts/OVMF_VARS.fd
+            artifacts/qemu-test-result.txt
+            artifacts/qemu-monitor-status.txt
+            artifacts/qemu-stderr.log
+            artifacts/qemu-serial.log
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
