@@ -117,7 +117,8 @@ jobs:
           {
             printf 'source_commit=%s\n' "${GITHUB_SHA}"
             printf 'recipe_sha256=%s\n' "$(sha256sum recipes/recipe.yml | cut -d' ' -f1)"
-            printf 'base_image=%s\n' "ghcr.io/blue-build/base-images/fedora-kinoite:latest"
+            printf 'base_image=%s:%s\n' "${BASE_IMAGE}" "${IMAGE_VERSION}"
+            printf 'base_image_expected_digest=%s\n' "${BASE_IMAGE_DIGEST}"
             printf 'oci_manifest_digest=%s\n' "${manifest_digest}"
             printf 'archive_sha256=%s\n' "${archive_sha256}"
             printf 'archive_format=%s\n' "OCI image archive (uncompressed tar; .tar.gz filename from BlueBuild)"
