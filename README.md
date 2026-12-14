@@ -43,17 +43,18 @@ A focused Linux foundation. A considered desktop. A developer environment that c
 
 ## Current implementation snapshot
 
-**M0 · First image foundation — validation in progress**
+**M0 → Alpha 0.1 · First tinymac-owned image profile — validation in progress**
 
-- [Draft implementation PR #2](https://github.com/a1n2a3s6/tinymac-os/pull/2) contains the BlueBuild recipe and non-publishing image pipelines.
-- The recipe targets BlueBuild Fedora Kinoite version `45`; `config/base-image.lock` records the expected upstream manifest digest. CI resolves the tag and fails if the digest drifts.
-- OCI archive export and SPDX/CycloneDX SBOM generation passed in [run #49380816256](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49380816256). This is a temporary Actions artifact, not a published GHCR image.
-- ISO generation, ISO 9660 validation, BIOS/UEFI El Torito checks, checksum creation, and artifact upload passed in [run #49395475206](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49395475206).
-- The QEMU check in that run established process/monitor liveness only; it did not prove guest userspace or a usable desktop.
-- The current ISO workflow adds two VNC framebuffer captures, image-content checks, and OCR requiring a Fedora/GRUB/live-session/installer/Plasma marker. The new run is [#49401248372](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49401248372); inspect its final status and screenshots before claiming boot progress.
-- No customized desktop, installer, developer profile, AI runtime, public release, or hardware compatibility claim is being made.
+- [Draft implementation PR #2](https://github.com/a1n2a3s6/tinymac-os/pull/2) contains the image recipe and non-publishing OCI/ISO validation pipelines.
+- The current candidate is based on Fedora Kinoite 45 and adds a defined developer CLI/toolchain profile: Git, network/JSON utilities, Python, Node.js, native build tools, terminal utilities, and a tinymac release identity file.
+- The KDE Plasma session is still the upstream Kinoite desktop. A custom Plasma experience, AI services, custom installer, and hardware-specific driver profiles are not part of this candidate.
+- CI checks the selected base tag against `config/base-image.lock` before composition. This is a tag-drift guard, not proof that BlueBuild consumes an immutable digest.
+- Earlier OCI/SBOM and ISO structure/boot-catalog runs passed, but those artifacts predate the Alpha package profile and are not Alpha release candidates.
+- Candidate build and test runs are listed in [GitHub Actions](https://github.com/a1n2a3s6/tinymac-os/actions). Do not treat queued, cancelled, or still-running jobs as passing evidence.
+- The guest display test captures QEMU framebuffer screenshots and OCR output. A recognizable bootloader string is not sufficient evidence of a usable live session; screenshots still require manual inspection.
+- No released ISO, public GHCR image, successful installation-to-disk test, update/rollback proof, or physical-hardware compatibility claim exists.
 
-Track evidence in the [M0 build log](docs/operations/BUILD-LOG.md) and [project status](docs/operations/PROJECT-STATUS.md).
+The release contract is [Alpha 0.1 acceptance plan](docs/operations/ALPHA-0.1.0-ACCEPTANCE.md). Track evidence in the [M0 build log](docs/operations/BUILD-LOG.md) and [project status](docs/operations/PROJECT-STATUS.md).
 
 ## 01 / The thesis
 
