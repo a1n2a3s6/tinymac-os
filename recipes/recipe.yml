@@ -1,17 +1,59 @@
 ---
 # yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
 
-# First tinymac OS image definition.
-# This is an initial engineering baseline, not the finished product.
+# tinymac OS 0.1.0-alpha.1 — first opinionated developer-workstation image.
+# This is an experimental Fedora Kinoite-based image, not a stable release.
 
 version: 1
 name: tinymac-os
-description: A lightweight, developer-first and AI-native workstation operating system.
+description: tinymac OS 0.1.0-alpha.1 — experimental KDE workstation with a focused developer toolchain.
 base-image: ghcr.io/blue-build/base-images/fedora-kinoite
 image-version: "45"
 
 modules:
-  # Image signing is part of the image composition policy.
-  # CI build validation uses an ephemeral key and never publishes the image.
-  # A persistent project key is required before publishing trusted images.
+  # Install a small, useful developer baseline without replacing the upstream desktop.
+  # GUI applications and AI runtimes remain out of the base image in this first alpha.
+  - type: dnf
+    install:
+      packages:
+        - git
+        - curl
+        - wget
+        - jq
+        - fastfetch
+        - btop
+        - vim-enhanced
+        - python3
+        - python3-pip
+        - nodejs
+        - npm
+        - gcc
+        - gcc-c++
+        - make
+        - cmake
+        - ripgrep
+        - fd-find
+
+  # A visible project identity without impersonating Fedora's OS identity.
+  - type: script
+    snippets:
+      - |
+        set -euo pipefail
+        install -d -m 0755 /usr/share/tinymac
+        cat > /usr/share/tinymac/release <<'EOF'
+        tinymac OS 0.1.0-alpha.1
+        Channel: experimental
+        Base: Fedora Kinoite 45
+        Desktop: KDE Plasma (upstream defaults)
+        Scope: first developer-workstation image
+        Support: experimental; use in disposable test systems only
+        EOF
+        cat > /etc/motd <<'EOF'
+        tinymac OS 0.1.0-alpha.1
+        Experimental developer workstation — not a stable release.
+        Project: https://github.com/a1n2a3s6/tinymac-os
+        EOF
+        chmod 0644 /usr/share/tinymac/release /etc/motd
+
+  # BlueBuild image signing. CI currently uses ephemeral keys and does not publish.
   - type: signing
