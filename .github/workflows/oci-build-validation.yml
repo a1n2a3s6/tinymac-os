@@ -94,18 +94,50 @@ jobs:
           ' artifacts/index.json >/dev/null
           manifest_digest="$(jq -er '.manifests[0].digest' artifacts/index.json)"
 
-          sha256sum "${archive}" > artifacts/SHA256SUMS
+          archive_sha256="$(sha256sum "\${archive}" | cut -d' ' -f1)"
+          printf '%s  %s\n' "\${archive_sha256}" "\${archive}" > artifacts/SHA256SUMS
           {
-            printf 'source_commit=%s\n' "${GITHUB_SHA}"
+            printf 'source_commit=%s\n' "\${GITHUB_SHA}"
             printf 'recipe_sha256=%s\n' "$(sha256sum recipes/recipe.yml | cut -d' ' -f1)"
             printf 'base_image=%s\n' "ghcr.io/blue-build/base-images/fedora-kinoite:latest"
-            printf 'oci_manifest_digest=%s\n' "${manifest_digest}"
+            printf 'oci_manifest_digest=%s\n' "\${manifest_digest}"
+            printf 'archive_sha256=%s\n' "\${archive_sha256}"
             printf 'archive_format=%s\n' "OCI image archive (uncompressed tar; .tar.gz filename from BlueBuild)"
           } > artifacts/build-metadata.txt
 
           rm artifacts/archive-files.txt artifacts/index.json
 
-      - name: Upload verified OCI archive
+      - name: Install pinned Syft
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="1.57.2"
+          archive="syft_\${version}_linux_amd64.tar.gz"
+          curl -fsSLo "/tmp/\${archive}" "https://github.com/anchore/syft/releases/download/v\${version}/\${archive}"
+          echo "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b  /tmp/\${archive}" | sha256sum --check
+          tar -xzf "/tmp/\${archive}" -C /tmp syft
+          install -m 0755 /tmp/syft /usr/local/bin/syft
+          syft version
+
+      - name: Generate and validate SBOMs
+        shell: bash
+        run: |
+          set -euo pipefail
+          syft scan "oci-archive:artifacts/tinymac-os.tar.gz" \
+            -o "spdx-json=artifacts/sbom.spdx.json" \
+            -o "cyclonedx-json=artifacts/sbom.cyclonedx.json"
+          jq -e '.spdxVersion and (.packages | type == "array")' artifacts/sbom.spdx.json >/dev/null
+          jq -e '.bomFormat == "CycloneDX" and (.components | type == "array")' artifacts/sbom.cyclonedx.json >/dev/null
+          {
+            cat artifacts/build-metadata.txt
+            printf 'sbom_tool=syft %s\n' "$(syft version | head -n1)"
+            printf 'sbom_formats=SPDX-JSON,CycloneDX-JSON\n'
+          } > artifacts/build-metadata.with-sbom.txt
+          mv artifacts/build-metadata.with-sbom.txt artifacts/build-metadata.txt
+          cat artifacts/SHA256SUMS
+          cat artifacts/build-metadata.txt
+
+      - name: Upload verified OCI archive and SBOMs
         uses: actions/upload-artifact@v4
         with:
           name: tinymac-os-oci-${{ github.sha }}
@@ -113,6 +145,8 @@ jobs:
             artifacts/tinymac-os.tar.gz
             artifacts/SHA256SUMS
             artifacts/build-metadata.txt
+            artifacts/sbom.spdx.json
+            artifacts/sbom.cyclonedx.json
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
