@@ -15,7 +15,7 @@ permissions:
 # ISO composition is expensive. Do not cancel an active validation run
 # merely because a documentation or follow-up commit updates the same PR.
 concurrency:
-  group: iso-build-validation-${{ github.workflow }}-${{ github.ref || github.run_id }}
+  group: iso-build-validation-${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
