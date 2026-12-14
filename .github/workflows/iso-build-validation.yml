@@ -144,12 +144,12 @@ jobs:
           cat artifacts/SHA256SUMS
           cat artifacts/build-metadata.txt
 
-      - name: Capture a disposable UEFI QEMU boot attempt
+      - name: Capture and verify the UEFI guest boot display
         shell: bash
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends qemu-system-x86 ovmf socat
+          sudo apt-get install --yes --no-install-recommends qemu-system-x86 ovmf socat imagemagick tesseract-ocr
           ovmf_code="/usr/share/OVMF/OVMF_CODE_4M.fd"
           ovmf_vars_template="/usr/share/OVMF/OVMF_VARS_4M.fd"
           test -s "${ovmf_code}"
@@ -165,7 +165,8 @@ jobs:
             -drive "if=pflash,format=raw,file=artifacts/OVMF_VARS.fd"
             -cdrom artifacts/tinymac-os.iso
             -boot order=d
-            -display none
+            -vga std
+            -display vnc=127.0.0.1:1
             -serial file:artifacts/qemu-serial.log
             -monitor unix:/tmp/tinymac-qemu-monitor,server,nowait
             -no-reboot
@@ -185,11 +186,34 @@ jobs:
             sleep 1
           done
           test -S /tmp/tinymac-qemu-monitor
-          sleep 90
-          kill -0 "${qemu_pid}"
+          sleep 25
+          printf 'screendump artifacts/qemu-boot-screen-early.ppm\n' | socat -T 15 - UNIX-CONNECT:/tmp/tinymac-qemu-monitor
+          sleep 35
+          printf 'screendump artifacts/qemu-boot-screen-late.ppm\n' | socat -T 15 - UNIX-CONNECT:/tmp/tinymac-qemu-monitor
           printf 'info status\n' | socat -T 5 - UNIX-CONNECT:/tmp/tinymac-qemu-monitor > artifacts/qemu-monitor-status.txt
           grep -Eiq 'VM status:[[:space:]]*running|status:[[:space:]]*running' artifacts/qemu-monitor-status.txt
-          printf 'QEMU remained running for 90 seconds with OVMF and the generated ISO attached. This is a boot-attempt smoke test, not proof that the live desktop reached a usable state.\n' > artifacts/qemu-test-result.txt
+
+          for frame in artifacts/qemu-boot-screen-early.ppm artifacts/qemu-boot-screen-late.ppm; do
+            test -s "${frame}"
+            dimensions="$(identify -format '%wx%h' "${frame}")"
+            [[ "${dimensions}" == 1024x768 || "${dimensions}" == 1280x800 || "${dimensions}" == 1280x720 || "${dimensions}" == 1920x1080 ]]
+            colors="$(identify -format '%k' "${frame}")"
+            (( colors > 256 ))
+            tesseract "${frame}" "${frame%.ppm}" 2>/dev/null
+          done
+
+          cat artifacts/qemu-boot-screen-early.txt artifacts/qemu-boot-screen-late.txt > artifacts/qemu-boot-ocr.txt
+          if ! grep -Eiq 'fedora|grub|start.*live|test this media|install to hard drive|plasma' artifacts/qemu-boot-ocr.txt; then
+            echo "::error::No recognized Fedora/GRUB/live-session marker was found in either guest screenshot."
+            exit 1
+          fi
+
+          {
+            echo "UEFI guest remained running for at least 60 seconds."
+            echo "Two non-empty guest display frames were captured and checked for image content."
+            echo "OCR detected a Fedora, GRUB, live-session, installer, or Plasma marker."
+            echo "This proves guest display/boot progress, not installation success or complete hardware compatibility."
+          } > artifacts/qemu-test-result.txt
 
       - name: Upload verified ISO and metadata
         uses: actions/upload-artifact@v4
@@ -207,6 +231,11 @@ jobs:
             artifacts/qemu-monitor-status.txt
             artifacts/qemu-stderr.log
             artifacts/qemu-serial.log
+            artifacts/qemu-boot-screen-early.ppm
+            artifacts/qemu-boot-screen-late.ppm
+            artifacts/qemu-boot-screen-early.txt
+            artifacts/qemu-boot-screen-late.txt
+            artifacts/qemu-boot-ocr.txt
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
