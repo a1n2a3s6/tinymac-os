@@ -215,7 +215,7 @@ jobs:
           # treating a 60-second timeout as proof that the guest cannot boot.
           capture_frame() {
             local label="$1"
-            printf 'screendump artifacts/qemu-boot-screen-${label}.ppm\n' | socat -T 30 - UNIX-CONNECT:"${monitor}"
+            printf "screendump artifacts/qemu-boot-screen-${label}.ppm\n" | socat -T 30 - UNIX-CONNECT:"${monitor}"
             test -s "artifacts/qemu-boot-screen-${label}.ppm"
             identify "artifacts/qemu-boot-screen-${label}.ppm" > "artifacts/qemu-boot-screen-${label}-identify.txt"
             tesseract "artifacts/qemu-boot-screen-${label}.ppm" "artifacts/qemu-boot-screen-${label}" 2>/dev/null || true
