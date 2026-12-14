@@ -1,0 +1,141 @@
+name: Build tinymac OS ISO (validation)
+
+on:
+  pull_request:
+    paths:
+      - "recipes/**"
+      - ".github/workflows/iso-build-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: iso-build-validation-${{ github.workflow }}-${{ github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build-iso:
+    name: Generate and verify bootable ISO without publishing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Free disk space for image and ISO composition
+        uses: hastd/free-disk-space@68572aeaadb7f76bd408246328e95926323402b5
+        with:
+          skip-if-available: "30 GiB"
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
+        with:
+          install-dir: /usr/bin
+          use-sudo: true
+
+      - name: Generate masked, ephemeral signing material
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          signing_password="$(openssl rand -hex 32)"
+          echo "::add-mask::${signing_password}"
+          COSIGN_PASSWORD="${signing_password}" cosign generate-key-pair
+
+          while IFS= read -r line; do
+            [[ -z "${line}" ]] || echo "::add-mask::${line}"
+          done < cosign.key
+
+          delimiter="$(openssl rand -hex 16)"
+          {
+            printf 'COSIGN_PRIVATE_KEY<<%s\n' "${delimiter}"
+            cat cosign.key
+            printf '%s\n' "${delimiter}"
+            printf 'COSIGN_PASSWORD=%s\n' "${signing_password}"
+          } >> "$GITHUB_ENV"
+
+      - name: Install and verify pinned BlueBuild CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="v0.9.42"
+          public_key="/tmp/bluebuild-cli-cosign.pub"
+          curl -fsSLo "${public_key}" "https://raw.githubusercontent.com/blue-build/cli/${version}/cosign.pub"
+          docker pull "ghcr.io/blue-build/cli:${version}-installer"
+          cosign verify --key "${public_key}" "ghcr.io/blue-build/cli:${version}-installer"
+          container_id="$(docker create "ghcr.io/blue-build/cli:${version}-installer")"
+          trap 'docker rm -f "${container_id}" >/dev/null 2>&1 || true; docker image rm "ghcr.io/blue-build/cli:${version}-installer" >/dev/null 2>&1 || true' EXIT
+          docker cp "${container_id}:/out/bluebuild" /tmp/bluebuild
+          sudo install -m 0755 /tmp/bluebuild /usr/local/bin/bluebuild
+          bluebuild --version
+
+      - name: Generate ISO from the validated local recipe
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          printf '%s' "${GHCR_TOKEN}" | docker login ghcr.io --username "${GHCR_USER}" --password-stdin
+          cleanup() {
+            docker logout ghcr.io >/dev/null 2>&1 || true
+            rm -f cosign.key cosign.pub
+          }
+          trap cleanup EXIT
+
+          sudo env \
+            DOCKER_CONFIG="${HOME}/.docker" \
+            COSIGN_PRIVATE_KEY="${COSIGN_PRIVATE_KEY}" \
+            COSIGN_PASSWORD="${COSIGN_PASSWORD}" \
+            bluebuild generate-iso --iso-name tinymac-os.iso recipe recipes/recipe.yml
+
+          test -s tinymac-os.iso
+          sudo mv tinymac-os.iso artifacts/tinymac-os.iso
+          sudo chown "$(id -u):$(id -g)" artifacts/tinymac-os.iso
+
+      - name: Validate ISO filesystem and boot catalog
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends xorriso
+          test -s artifacts/tinymac-os.iso
+          file artifacts/tinymac-os.iso | tee artifacts/iso-file-type.txt
+          grep -Eiq 'ISO 9660' artifacts/iso-file-type.txt
+          xorriso -indev artifacts/tinymac-os.iso -toc
+          xorriso -indev artifacts/tinymac-os.iso -report_el_torito plain | tee artifacts/boot-catalog-report.txt
+          grep -Eiq 'El Torito images[[:space:]]*:[[:space:]]*[1-9]' artifacts/boot-catalog-report.txt
+
+          iso_sha256="$(sha256sum artifacts/tinymac-os.iso | cut -d' ' -f1)"
+          printf '%s  %s\n' "${iso_sha256}" "tinymac-os.iso" > artifacts/SHA256SUMS
+          {
+            printf 'source_commit=%s\n' "${GITHUB_SHA}"
+            printf 'recipe_sha256=%s\n' "$(sha256sum recipes/recipe.yml | cut -d' ' -f1)"
+            printf 'bluebuild_cli_version=%s\n' "v0.9.42"
+            printf 'iso_sha256=%s\n' "${iso_sha256}"
+            printf 'iso_format=%s\n' "ISO 9660 with El Torito boot catalog"
+          } > artifacts/build-metadata.txt
+          cat artifacts/SHA256SUMS
+          cat artifacts/build-metadata.txt
+
+      - name: Upload verified ISO and metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: tinymac-os-iso-${{ github.sha }}
+          path: |
+            artifacts/tinymac-os.iso
+            artifacts/SHA256SUMS
+            artifacts/build-metadata.txt
+            artifacts/iso-file-type.txt
+            artifacts/boot-catalog-report.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
