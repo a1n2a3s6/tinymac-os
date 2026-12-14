@@ -295,3 +295,47 @@ Even if the OCR gate passes, it proves only that the guest framebuffer contains 
 3. If the guest reaches only firmware or GRUB, diagnose the boot chain before proceeding.
 4. If a live session or installer is visible, add a virtual disk and test installation/reboot.
 5. Test rpm-ostree update and rollback in a disposable VM before any physical installation.
+
+
+## 2026-12-15 — Alpha 0.1 candidate profile
+
+### Why this change was necessary
+
+The previous recipe contained only the BlueBuild signing module. That was enough to exercise image composition but did not add a tinymac-owned workstation profile. The generated ISO could not honestly be presented as the first tinymac product image.
+
+### Implementation
+
+- Added a DNF package module using the current BlueBuild DNF5 module:
+  - Git, curl, wget, jq
+  - Fastfetch, btop, Vim
+  - Python 3 + pip
+  - Node.js + npm
+  - GCC/G++, Make, CMake
+  - ripgrep and fd-find
+- Added a build-time script that writes `/usr/share/tinymac/release` and an experimental notice in `/etc/motd`.
+- Kept the upstream Fedora Kinoite 45 KDE Plasma session unchanged. No custom shell, theme, AI service, or custom kernel is claimed.
+- Kept image signing as the final recipe module; validation builds continue to use ephemeral keys and do not publish.
+- Added the [Alpha 0.1 acceptance plan](ALPHA-0.1.0-ACCEPTANCE.md) with explicit release gates and use warnings.
+- Updated project status and README to distinguish the earlier baseline artifacts from candidate Alpha artifacts.
+- Updated OCI/ISO workflow triggers to include the base-image lock file.
+- Changed OCI concurrency to avoid cancelling an active image build on follow-up commits.
+- Corrected OCI/ISO build metadata to record the selected base tag and expected digest rather than a stale `latest` label.
+
+### Reproducibility qualification
+
+The CI resolves `ghcr.io/blue-build/base-images/fedora-kinoite:45` with Skopeo and compares it to the reviewed digest lock. BlueBuild still receives the version tag from the recipe, so this is a tag-drift guard and not yet a proof that the actual build consumed an immutable digest reference. The docs now state that limitation explicitly.
+
+### Candidate CI state
+
+The Alpha recipe commit and subsequent workflow/documentation changes triggered new validation runs. The schema and docs workflows started; OCI and ISO candidates were queued behind earlier expensive jobs. No candidate build is marked passed until the exact current commit has completed the corresponding job and produced inspectable artifacts.
+
+### Next actions
+
+1. Allow the current OCI candidate build and SBOM job to finish; inspect the final conclusion and artifact contents.
+2. Allow the current ISO build to finish; inspect the final conclusion and the guest framebuffer images.
+3. Fix any package availability or image composition failures before changing the package list further.
+4. Prove the ISO reaches the live environment/installer, not merely firmware or GRUB.
+5. Add a disposable virtual disk, complete installation, detach the ISO, and boot the installed image.
+6. Test the included developer tools and the basic KDE/network/storage/input experience.
+7. Test update and rollback in a disposable VM.
+8. Only after all Alpha gates pass, create a release candidate and publish a signed image/ISO with checksum, SBOM, provenance, and recovery notes.
