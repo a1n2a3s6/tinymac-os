@@ -94,14 +94,14 @@ jobs:
           ' artifacts/index.json >/dev/null
           manifest_digest="$(jq -er '.manifests[0].digest' artifacts/index.json)"
 
-          archive_sha256="$(sha256sum "\${archive}" | cut -d' ' -f1)"
-          printf '%s  %s\n' "\${archive_sha256}" "\${archive}" > artifacts/SHA256SUMS
+          archive_sha256="$(sha256sum "${archive}" | cut -d' ' -f1)"
+          printf '%s  %s\n' "${archive_sha256}" "${archive}" > artifacts/SHA256SUMS
           {
-            printf 'source_commit=%s\n' "\${GITHUB_SHA}"
+            printf 'source_commit=%s\n' "${GITHUB_SHA}"
             printf 'recipe_sha256=%s\n' "$(sha256sum recipes/recipe.yml | cut -d' ' -f1)"
             printf 'base_image=%s\n' "ghcr.io/blue-build/base-images/fedora-kinoite:latest"
-            printf 'oci_manifest_digest=%s\n' "\${manifest_digest}"
-            printf 'archive_sha256=%s\n' "\${archive_sha256}"
+            printf 'oci_manifest_digest=%s\n' "${manifest_digest}"
+            printf 'archive_sha256=%s\n' "${archive_sha256}"
             printf 'archive_format=%s\n' "OCI image archive (uncompressed tar; .tar.gz filename from BlueBuild)"
           } > artifacts/build-metadata.txt
 
@@ -112,10 +112,10 @@ jobs:
         run: |
           set -euo pipefail
           version="1.57.2"
-          archive="syft_\${version}_linux_amd64.tar.gz"
-          curl -fsSLo "/tmp/\${archive}" "https://github.com/anchore/syft/releases/download/v\${version}/\${archive}"
-          echo "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b  /tmp/\${archive}" | sha256sum --check
-          tar -xzf "/tmp/\${archive}" -C /tmp syft
+          archive="syft_${version}_linux_amd64.tar.gz"
+          curl -fsSLo "/tmp/${archive}" "https://github.com/anchore/syft/releases/download/v${version}/${archive}"
+          echo "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b  /tmp/${archive}" | sha256sum --check
+          tar -xzf "/tmp/${archive}" -C /tmp syft
           install -m 0755 /tmp/syft /usr/local/bin/syft
           syft version
 
