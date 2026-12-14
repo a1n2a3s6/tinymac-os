@@ -95,7 +95,8 @@ jobs:
           manifest_digest="$(jq -er '.manifests[0].digest' artifacts/index.json)"
 
           archive_sha256="$(sha256sum "${archive}" | cut -d' ' -f1)"
-          printf '%s  %s\n' "${archive_sha256}" "${archive}" > artifacts/SHA256SUMS
+          printf '%s  %s\n' "${archive_sha256}" "$(basename "${archive}")" > artifacts/SHA256SUMS
+          (cd artifacts && sha256sum --check SHA256SUMS)
           {
             printf 'source_commit=%s\n' "${GITHUB_SHA}"
             printf 'recipe_sha256=%s\n' "$(sha256sum recipes/recipe.yml | cut -d' ' -f1)"
@@ -134,6 +135,7 @@ jobs:
             printf 'sbom_formats=SPDX-JSON,CycloneDX-JSON\n'
           } > artifacts/build-metadata.with-sbom.txt
           mv artifacts/build-metadata.with-sbom.txt artifacts/build-metadata.txt
+          (cd artifacts && sha256sum sbom.spdx.json sbom.cyclonedx.json >> SHA256SUMS && sha256sum --check SHA256SUMS)
           cat artifacts/SHA256SUMS
           cat artifacts/build-metadata.txt
 
