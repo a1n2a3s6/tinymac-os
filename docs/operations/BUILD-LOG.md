@@ -233,3 +233,8 @@ The validation workflow was extended to use BlueBuild CLI's archive output, vali
 3. Confirm ISO and OCI artifacts upload successfully and independently check their SHA-256 files.
 4. Inspect QEMU evidence and demonstrate the live environment or installer in a disposable VM.
 5. Record device, network, storage, display, input, update, and rollback results before considering M0 complete.
+
+
+### Base-image lock correction from CI
+
+The first digest-lock attempt intentionally stopped both OCI and ISO jobs: Skopeo resolved `ghcr.io/blue-build/base-images/fedora-kinoite:45` to `sha256:eb3ca26dcd28aca03f82d7556fb8cd65560bcd4ea12cb80cee89c6a3cdd3617e`, while the initially recorded digest belonged to a different upstream image reference. The lock now records the observed `45` tag digest. The check also creates the artifacts directory before writing its resolution report, and the report uses real newline separators. No build result is accepted from the rejected run.

@@ -86,12 +86,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p artifacts
           source config/base-image.lock
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends skopeo
           base_ref="${BASE_IMAGE}:${IMAGE_VERSION}"
           resolved_digest="$(skopeo inspect --format '{{.Digest}}' "docker://${base_ref}")"
-          printf 'base_ref=%s\\nexpected_digest=%s\\nresolved_digest=%s\\n' "${base_ref}" "${BASE_IMAGE_DIGEST}" "${resolved_digest}" | tee artifacts/base-image-resolution.txt
+          printf 'base_ref=%s\nexpected_digest=%s\nresolved_digest=%s\n' "${base_ref}" "${BASE_IMAGE_DIGEST}" "${resolved_digest}" | tee artifacts/base-image-resolution.txt
           if [[ "${resolved_digest}" != "${BASE_IMAGE_DIGEST}" ]]; then
             echo "::error::Base image digest drift detected. Update config/base-image.lock through review."
             exit 1
@@ -189,8 +190,8 @@ jobs:
           test -S /tmp/tinymac-qemu-monitor
           sleep 90
           kill -0 "${qemu_pid}"
-          printf 'info status\\n' | socat - UNIX-CONNECT:/tmp/tinymac-qemu-monitor > artifacts/qemu-monitor-status.txt
-          printf 'QEMU remained running for 90 seconds with OVMF and the generated ISO attached. This is a boot-attempt capture, not proof that the live desktop reached a usable state.\\n' > artifacts/qemu-test-result.txt
+          printf 'info status\n' | socat - UNIX-CONNECT:/tmp/tinymac-qemu-monitor > artifacts/qemu-monitor-status.txt
+          printf 'QEMU remained running for 90 seconds with OVMF and the generated ISO attached. This is a boot-attempt capture, not proof that the live desktop reached a usable state.\n' > artifacts/qemu-test-result.txt
 
       - name: Upload verified ISO and metadata
         uses: actions/upload-artifact@v4

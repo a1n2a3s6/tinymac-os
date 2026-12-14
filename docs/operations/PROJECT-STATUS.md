@@ -13,8 +13,8 @@ The first project-owned image definition and validation workflows remain on the 
 - Base-image lock: `config/base-image.lock`
 - OCI validation: `.github/workflows/oci-build-validation.yml`
 - ISO validation: `.github/workflows/iso-build-validation.yml`
-- Base image: BlueBuild Fedora Kinoite, version tag `45`, guarded by the reviewed digest in `config/base-image.lock`.
-- The lock is a fail-closed digest check: a tag moving to a different manifest stops CI until a reviewed lock update is committed.
+- Base image: BlueBuild Fedora Kinoite, version tag `45`, guarded by the reviewed digest in `config/base-image.lock` (`sha256:eb3ca26dcd28aca03f82d7556fb8cd65560bcd4ea12cb80cee89c6a3cdd3617e).
+- The lock is a fail-closed digest check: a tag moving to a different manifest stops CI until a reviewed lock update is committed. The first lock value was rejected by CI; Skopeo resolved the `45` tag to the digest now recorded in the lock.
 - BlueBuild CLI used by the ISO workflow: `v0.9.42`.
 
 ## Evidence ledger
