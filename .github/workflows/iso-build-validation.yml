@@ -1,6 +1,12 @@
 name: Build tinymac OS ISO (validation)
 
 on:
+  push:
+    branches:
+      - "m0/**"
+    paths:
+      - "recipes/**"
+      - ".github/workflows/iso-build-validation.yml"
   pull_request:
     paths:
       - "recipes/**"
