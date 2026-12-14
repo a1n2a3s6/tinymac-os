@@ -253,3 +253,45 @@ The first digest-lock attempt intentionally stopped both OCI and ISO jobs: Skope
 ### Remaining proof
 
 A passing QEMU smoke test demonstrates only that the firmware/VM launch path stays alive with the ISO attached. It does not prove the live desktop is usable. The next acceptance step remains inspecting VM output and demonstrating a live session or installer, followed by device/network/storage/update/rollback tests.
+
+
+## 2026-12-15 — Guest-display boot evidence gate
+
+### Verified baseline
+
+On commit `bb0abfa01e49ff4bc4e622af9873b95a8d2bf2a1`:
+
+- [Recipe validation #49395475156](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49395475156) passed.
+- [OCI validation #49395475076](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49395475076) passed, including OCI archive validation and SBOM generation.
+- [ISO validation #49395475206](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49395475206) passed ISO generation, ISO 9660 inspection, BIOS/UEFI El Torito catalog validation, checksum creation, QEMU process smoke check, and artifact upload.
+- The QEMU step in that baseline only checked that the VM process and monitor remained running. It did **not** prove that the guest reached Fedora userspace, a live environment, KDE, or an installer.
+
+### Implementation change
+
+The ISO workflow now captures guest display evidence rather than relying on process liveness alone:
+
+- Starts QEMU with OVMF and a VNC framebuffer.
+- Captures two display frames at separate points during the boot attempt using the QEMU monitor.
+- Checks that each frame exists, has a plausible resolution, and is not a flat/empty image.
+- Runs Tesseract OCR and requires at least one recognizable Fedora, GRUB, live-session, installer, or Plasma marker.
+- Adds both screenshots, OCR output, serial output, QEMU stderr, and monitor status to the ISO artifact.
+
+The resolution check is range-based rather than tied to one hard-coded QEMU framebuffer size.
+
+### CI execution
+
+- Initial hardened run [#49401217967](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49401217967) was cancelled by the workflow's concurrency policy when the follow-up commit arrived. It is not counted as a test result.
+- The current source revision is `0c0e31eb7fa053b619f0754e39e000afb0a31447`.
+- The rerun [#49401248372](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49401248372) is the relevant ISO validation run. Its final conclusion and uploaded evidence must be inspected before this gate is marked passed.
+
+### Interpretation boundary
+
+Even if the OCR gate passes, it proves only that the guest framebuffer contains a recognized boot-related marker. It does not prove that KDE is interactive, the installer completes, a system can be installed to disk, or hardware peripherals work. Those remain separate acceptance tests.
+
+### Next actions
+
+1. Inspect the current ISO workflow result and download the artifact.
+2. Visually inspect both captured frames and compare them with the OCR transcript.
+3. If the guest reaches only firmware or GRUB, diagnose the boot chain before proceeding.
+4. If a live session or installer is visible, add a virtual disk and test installation/reboot.
+5. Test rpm-ostree update and rollback in a disposable VM before any physical installation.
