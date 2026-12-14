@@ -29,7 +29,7 @@ An open-source Linux platform in development for people who build software, shap
 > [!IMPORTANT]
 > **Honest project status — December 2026**
 >
-> tinymac OS is in its foundation and engineering-design phase. It is **not yet a bootable operating system**, does not publish an installer or ISO, and is not ready for daily use. The current M0 work introduces the first declarative image recipe and validation workflows on the draft implementation branch. Recipe schema and documentation checks pass, and the first non-publishing OCI image composition has succeeded in CI. The build result remained in the runner's BuildKit cache; a follow-up run is exporting and validating a durable OCI archive. No image has been published, and a bootable artifact and hardware validation are still pending. Every proposed capability is labeled as such until working code and repeatable tests prove it exists.
+> tinymac OS is an early engineering prototype, not a daily-use distribution. The draft M0 branch now builds a non-published OCI archive with SPDX/CycloneDX SBOMs and generates a BIOS/UEFI ISO; the ISO structure, boot catalog, checksum, and CI artifact upload have passed. A previous QEMU check proved only that the VM process stayed alive. The current workflow adds guest framebuffer capture and OCR-based boot-progress detection; its result is pending inspection. No usable live desktop, completed installation, physical-hardware compatibility, update/rollback, public image, or release has been demonstrated. Every capability remains proposed until its own repeatable test proves it exists.
 
 <div align="center">
 
@@ -48,8 +48,9 @@ A focused Linux foundation. A considered desktop. A developer environment that c
 - [Draft implementation PR #2](https://github.com/a1n2a3s6/tinymac-os/pull/2) contains the BlueBuild recipe and non-publishing image pipelines.
 - The recipe targets BlueBuild Fedora Kinoite version `45`; `config/base-image.lock` records the expected upstream manifest digest. CI resolves the tag and fails if the digest drifts.
 - OCI archive export and SPDX/CycloneDX SBOM generation passed in [run #49380816256](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49380816256). This is a temporary Actions artifact, not a published GHCR image.
-- ISO generation produced a 5.2 GB ISO in [run #49380816182](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49380816182). Its xorriso report contains BIOS and UEFI boot entries, but a false-negative validator prevented artifact upload. The validator passed in the latest run, but the QEMU smoke step failed due to shell argument quoting. That command has been corrected; the rerun and ISO artifact upload are pending.
-- A QEMU/OVMF boot-attempt capture is being added. A running VM process alone will not be treated as proof of a usable live desktop.
+- ISO generation, ISO 9660 validation, BIOS/UEFI El Torito checks, checksum creation, and artifact upload passed in [run #49395475206](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49395475206).
+- The QEMU check in that run established process/monitor liveness only; it did not prove guest userspace or a usable desktop.
+- The current ISO workflow adds two VNC framebuffer captures, image-content checks, and OCR requiring a Fedora/GRUB/live-session/installer/Plasma marker. The new run is [#49401248372](https://github.com/a1n2a3s6/tinymac-os/actions/runs/49401248372); inspect its final status and screenshots before claiming boot progress.
 - No customized desktop, installer, developer profile, AI runtime, public release, or hardware compatibility claim is being made.
 
 Track evidence in the [M0 build log](docs/operations/BUILD-LOG.md) and [project status](docs/operations/PROJECT-STATUS.md).
