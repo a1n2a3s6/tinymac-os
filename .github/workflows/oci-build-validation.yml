@@ -1,0 +1,172 @@
+name: Build tinymac OS OCI image (validation)
+
+on:
+  pull_request:
+    paths:
+      - "recipes/**"
+      - "config/base-image.lock"
+      - ".github/workflows/oci-build-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: oci-build-validation-${{ github.workflow }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  build-image:
+    name: Build and export image without publishing
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
+        with:
+          install-dir: /usr/bin
+          use-sudo: true
+
+      - name: Generate masked, ephemeral signing material
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          signing_password="$(openssl rand -hex 32)"
+          echo "::add-mask::${signing_password}"
+          COSIGN_PASSWORD="${signing_password}" cosign generate-key-pair
+
+          # Mask every line because the composite action emits its step environment.
+          while IFS= read -r line; do
+            [[ -z "${line}" ]] || echo "::add-mask::${line}"
+          done < cosign.key
+
+          delimiter="$(openssl rand -hex 16)"
+          {
+            printf 'COSIGN_PRIVATE_KEY<<%s\n' "${delimiter}"
+            cat cosign.key
+            printf '%s\n' "${delimiter}"
+            printf 'COSIGN_PASSWORD=%s\n' "${signing_password}"
+          } >> "$GITHUB_ENV"
+
+      - name: Verify the locked Fedora Kinoite base image digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          source config/base-image.lock
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends skopeo
+          base_ref="${BASE_IMAGE}:${IMAGE_VERSION}"
+          resolved_digest="$(skopeo inspect --format '{{.Digest}}' "docker://${base_ref}")"
+          printf 'base_ref=%s\nexpected_digest=%s\nresolved_digest=%s\n' "${base_ref}" "${BASE_IMAGE_DIGEST}" "${resolved_digest}"
+          if [[ "${resolved_digest}" != "${BASE_IMAGE_DIGEST}" ]]; then
+            echo "::error::Base image digest drift detected. Update config/base-image.lock through review."
+            exit 1
+          fi
+          printf 'BASE_IMAGE=%s\nIMAGE_VERSION=%s\nBASE_IMAGE_DIGEST=%s\n' "${BASE_IMAGE}" "${IMAGE_VERSION}" "${BASE_IMAGE_DIGEST}" >> "$GITHUB_ENV"
+
+      - name: Prepare OCI archive output directory
+        shell: bash
+        run: mkdir -p artifacts
+
+      - name: Build tinymac OS OCI archive (do not publish)
+        uses: blue-build/github-action@v1.13
+        with:
+          recipe: recipe.yml
+          cosign_private_key: ${{ env.COSIGN_PRIVATE_KEY }}
+          registry_username: ${{ github.repository_owner }}
+          registry_token: ${{ github.token }}
+          push: false
+          pr_event_number: ${{ github.event.number || 0 }}
+          skip_checkout: true
+          maximize_build_space: true
+          build_opts: --archive artifacts
+
+      - name: Verify OCI archive and write checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="artifacts/tinymac-os.tar.gz"
+
+          test -s "${archive}"
+          # BlueBuild names this OCI archive with a .tar.gz suffix, but the
+          # current CLI emits an uncompressed tar stream. Inspect by content.
+          tar -tf "${archive}" > artifacts/archive-files.txt
+          grep -Fxq "oci-layout" artifacts/archive-files.txt
+          grep -Fxq "index.json" artifacts/archive-files.txt
+
+          tar -xOf "${archive}" index.json > artifacts/index.json
+          jq -e '
+            .schemaVersion == 2 and
+            (.manifests | type == "array" and length > 0)
+          ' artifacts/index.json >/dev/null
+          manifest_digest="$(jq -er '.manifests[0].digest' artifacts/index.json)"
+
+          archive_sha256="$(sha256sum "${archive}" | cut -d' ' -f1)"
+          printf '%s  %s\n' "${archive_sha256}" "$(basename "${archive}")" > artifacts/SHA256SUMS
+          (cd artifacts && sha256sum --check SHA256SUMS)
+          {
+            printf 'source_commit=%s\n' "${GITHUB_SHA}"
+            printf 'recipe_sha256=%s\n' "$(sha256sum recipes/recipe.yml | cut -d' ' -f1)"
+            printf 'base_image=%s:%s\n' "${BASE_IMAGE}" "${IMAGE_VERSION}"
+            printf 'base_image_expected_digest=%s\n' "${BASE_IMAGE_DIGEST}"
+            printf 'oci_manifest_digest=%s\n' "${manifest_digest}"
+            printf 'archive_sha256=%s\n' "${archive_sha256}"
+            printf 'archive_format=%s\n' "OCI image archive (uncompressed tar; .tar.gz filename from BlueBuild)"
+          } > artifacts/build-metadata.txt
+
+          rm artifacts/archive-files.txt artifacts/index.json
+
+      - name: Install pinned Syft
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="1.57.2"
+          archive="syft_${version}_linux_amd64.tar.gz"
+          curl -fsSLo "/tmp/${archive}" "https://github.com/anchore/syft/releases/download/v${version}/${archive}"
+          echo "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b  /tmp/${archive}" | sha256sum --check
+          tar -xzf "/tmp/${archive}" -C /tmp syft
+          install -m 0755 /tmp/syft /usr/local/bin/syft
+          syft version
+
+      - name: Generate and validate SBOMs
+        shell: bash
+        run: |
+          set -euo pipefail
+          syft scan "oci-archive:artifacts/tinymac-os.tar.gz" \
+            -o "spdx-json=artifacts/sbom.spdx.json" \
+            -o "cyclonedx-json=artifacts/sbom.cyclonedx.json"
+          jq -e '.spdxVersion and (.packages | type == "array")' artifacts/sbom.spdx.json >/dev/null
+          jq -e '.bomFormat == "CycloneDX" and (.components | type == "array")' artifacts/sbom.cyclonedx.json >/dev/null
+          {
+            cat artifacts/build-metadata.txt
+            printf 'sbom_tool=syft %s\n' "$(syft version | head -n1)"
+            printf 'sbom_formats=SPDX-JSON,CycloneDX-JSON\n'
+          } > artifacts/build-metadata.with-sbom.txt
+          mv artifacts/build-metadata.with-sbom.txt artifacts/build-metadata.txt
+          (cd artifacts && sha256sum sbom.spdx.json sbom.cyclonedx.json >> SHA256SUMS && sha256sum --check SHA256SUMS)
+          cat artifacts/SHA256SUMS
+          cat artifacts/build-metadata.txt
+
+      - name: Upload verified OCI archive and SBOMs
+        uses: actions/upload-artifact@v4
+        with:
+          name: tinymac-os-oci-${{ github.sha }}
+          path: |
+            artifacts/tinymac-os.tar.gz
+            artifacts/SHA256SUMS
+            artifacts/build-metadata.txt
+            artifacts/sbom.spdx.json
+            artifacts/sbom.cyclonedx.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

@@ -29,7 +29,7 @@ An open-source Linux platform in development for people who build software, shap
 > [!IMPORTANT]
 > **Honest project status — December 2026**
 >
-> tinymac OS is in its foundation and engineering-design phase. It is **not yet a bootable operating system**, does not publish an installer or ISO, and is not ready for daily use. This repository currently contains project documentation, architecture decisions, governance, and early quality infrastructure. Every proposed capability is labeled as such until working code and repeatable tests prove it exists.
+> tinymac OS is an early engineering prototype, not a daily-use distribution. The draft M0 branch now builds a non-published OCI archive with SPDX/CycloneDX SBOMs and generates a BIOS/UEFI ISO; the ISO structure, boot catalog, checksum, and CI artifact upload have passed. A previous QEMU check proved only that the VM process stayed alive. The current workflow adds guest framebuffer capture and OCR-based boot-progress detection; its result is pending inspection. No usable live desktop, completed installation, physical-hardware compatibility, update/rollback, public image, or release has been demonstrated. Every capability remains proposed until its own repeatable test proves it exists.
 
 <div align="center">
 
@@ -40,6 +40,21 @@ An open-source Linux platform in development for people who build software, shap
 A focused Linux foundation. A considered desktop. A developer environment that can grow with the project. AI that is powerful when invited, quiet when not, and never in control of your computer by default.
 
 </div>
+
+## Current implementation snapshot
+
+**M0 → Alpha 0.1 · First tinymac-owned image profile — validation in progress**
+
+- [Draft implementation PR #2](https://github.com/a1n2a3s6/tinymac-os/pull/2) contains the image recipe and non-publishing OCI/ISO validation pipelines.
+- The current candidate is based on Fedora Kinoite 45 and adds a defined developer CLI/toolchain profile: Git, network/JSON utilities, Python, Node.js, native build tools, terminal utilities, and a tinymac release identity file.
+- The KDE Plasma session is still the upstream Kinoite desktop. A custom Plasma experience, AI services, custom installer, and hardware-specific driver profiles are not part of this candidate.
+- CI checks the selected base tag against `config/base-image.lock` before composition. This is a tag-drift guard, not proof that BlueBuild consumes an immutable digest.
+- Earlier OCI/SBOM and ISO structure/boot-catalog runs passed, but those artifacts predate the Alpha package profile and are not Alpha release candidates.
+- Candidate build and test runs are listed in [GitHub Actions](https://github.com/a1n2a3s6/tinymac-os/actions). Do not treat queued, cancelled, or still-running jobs as passing evidence.
+- The guest display test captures QEMU framebuffer screenshots and OCR output. A recognizable bootloader string is not sufficient evidence of a usable live session; screenshots still require manual inspection.
+- No released ISO, public GHCR image, successful installation-to-disk test, update/rollback proof, or physical-hardware compatibility claim exists.
+
+The release contract is [Alpha 0.1 acceptance plan](docs/operations/ALPHA-0.1.0-ACCEPTANCE.md). Track evidence in the [M0 build log](docs/operations/BUILD-LOG.md) and [project status](docs/operations/PROJECT-STATUS.md).
 
 ## 01 / The thesis
 
@@ -210,8 +225,8 @@ The table below is the source of truth for project maturity. A document describi
 |---|---|---|
 | Public repository and project charter | **Documented** | Published and reviewed |
 | Architecture and design constraints | **Documented / evolving** | ADRs updated as prototypes teach us |
-| Declarative base image | **Not implemented** | Committed build definition and successful build |
-| Bootable image | **Not available** | Reproducible artifact and VM boot evidence |
+| Declarative base image | **Initial recipe in draft PR** | Merged recipe, schema validation, and successful image build |
+| Bootable image | **Not available** | Project-generated artifact and VM boot evidence |
 | Installer and recovery flow | **Not implemented** | Tested installation and recovery path |
 | Desktop configuration | **Not implemented** | Working session tested on target hardware |
 | Developer profiles | **Not implemented** | Installable profiles and sample project validation |

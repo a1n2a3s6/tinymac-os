@@ -1,0 +1,305 @@
+name: Build tinymac OS ISO (validation)
+
+on:
+  pull_request:
+    paths:
+      - "recipes/**"
+      - "config/base-image.lock"
+      - ".github/workflows/iso-build-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+# ISO composition is expensive. Do not cancel an active validation run
+# merely because a documentation or follow-up commit updates the same PR.
+concurrency:
+  group: iso-build-validation-${{ github.workflow }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  build-iso:
+    name: Generate and verify bootable ISO without publishing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Free disk space for image and ISO composition
+        uses: hastd/free-disk-space@68572aeaadb7f76bd408246328e95926323402b5
+        with:
+          skip-if-available: "30 GiB"
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
+        with:
+          install-dir: /usr/bin
+          use-sudo: true
+
+      - name: Generate masked, ephemeral signing material
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          signing_password="$(openssl rand -hex 32)"
+          echo "::add-mask::${signing_password}"
+          COSIGN_PASSWORD="${signing_password}" cosign generate-key-pair
+
+          while IFS= read -r line; do
+            [[ -z "${line}" ]] || echo "::add-mask::${line}"
+          done < cosign.key
+
+          delimiter="$(openssl rand -hex 16)"
+          {
+            printf 'COSIGN_PRIVATE_KEY<<%s\n' "${delimiter}"
+            cat cosign.key
+            printf '%s\n' "${delimiter}"
+            printf 'COSIGN_PASSWORD=%s\n' "${signing_password}"
+          } >> "$GITHUB_ENV"
+
+      - name: Install and verify pinned BlueBuild CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="v0.9.42"
+          public_key="/tmp/bluebuild-cli-cosign.pub"
+          curl -fsSLo "${public_key}" "https://raw.githubusercontent.com/blue-build/cli/${version}/cosign.pub"
+          docker pull "ghcr.io/blue-build/cli:${version}-installer"
+          cosign verify --key "${public_key}" "ghcr.io/blue-build/cli:${version}-installer"
+          container_id="$(docker create "ghcr.io/blue-build/cli:${version}-installer")"
+          trap 'docker rm -f "${container_id}" >/dev/null 2>&1 || true; docker image rm "ghcr.io/blue-build/cli:${version}-installer" >/dev/null 2>&1 || true' EXIT
+          docker cp "${container_id}:/out/bluebuild" /tmp/bluebuild
+          sudo install -m 0755 /tmp/bluebuild /usr/local/bin/bluebuild
+          bluebuild --version
+
+      - name: Verify the locked Fedora Kinoite base image digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          source config/base-image.lock
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends skopeo
+          base_ref="${BASE_IMAGE}:${IMAGE_VERSION}"
+          resolved_digest="$(skopeo inspect --format '{{.Digest}}' "docker://${base_ref}")"
+          printf 'base_ref=%s\nexpected_digest=%s\nresolved_digest=%s\n' "${base_ref}" "${BASE_IMAGE_DIGEST}" "${resolved_digest}" | tee artifacts/base-image-resolution.txt
+          if [[ "${resolved_digest}" != "${BASE_IMAGE_DIGEST}" ]]; then
+            echo "::error::Base image digest drift detected. Update config/base-image.lock through review."
+            exit 1
+          fi
+          printf 'BASE_IMAGE=%s\nIMAGE_VERSION=%s\nBASE_IMAGE_DIGEST=%s\n' "${BASE_IMAGE}" "${IMAGE_VERSION}" "${BASE_IMAGE_DIGEST}" >> "$GITHUB_ENV"
+
+      - name: Generate ISO from the validated local recipe
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          printf '%s' "${GHCR_TOKEN}" | docker login ghcr.io --username "${GHCR_USER}" --password-stdin
+          cleanup() {
+            docker logout ghcr.io >/dev/null 2>&1 || true
+            rm -f cosign.key cosign.pub
+          }
+          trap cleanup EXIT
+
+          sudo env \
+            DOCKER_CONFIG="${HOME}/.docker" \
+            COSIGN_PRIVATE_KEY="${COSIGN_PRIVATE_KEY}" \
+            COSIGN_PASSWORD="${COSIGN_PASSWORD}" \
+            bluebuild generate-iso --iso-name tinymac-os.iso recipe recipes/recipe.yml
+
+          test -s tinymac-os.iso
+          sudo mv tinymac-os.iso artifacts/tinymac-os.iso
+          sudo chown "$(id -u):$(id -g)" artifacts/tinymac-os.iso
+
+      - name: Validate ISO filesystem and boot catalog
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends xorriso
+          test -s artifacts/tinymac-os.iso
+          file artifacts/tinymac-os.iso | tee artifacts/iso-file-type.txt
+          grep -Eiq 'ISO 9660' artifacts/iso-file-type.txt
+          xorriso -indev artifacts/tinymac-os.iso -toc
+          xorriso -indev artifacts/tinymac-os.iso -report_el_torito plain | tee artifacts/boot-catalog-report.txt
+          grep -Eiq 'El Torito boot img[[:space:]]*:[[:space:]]*[0-9]+[[:space:]]+BIOS' artifacts/boot-catalog-report.txt
+          grep -Eiq 'El Torito boot img[[:space:]]*:[[:space:]]*[0-9]+[[:space:]]+UEFI' artifacts/boot-catalog-report.txt
+
+          iso_sha256="$(sha256sum artifacts/tinymac-os.iso | cut -d' ' -f1)"
+          printf '%s  %s\n' "${iso_sha256}" "tinymac-os.iso" > artifacts/SHA256SUMS
+          {
+            printf 'source_commit=%s\n' "${GITHUB_SHA}"
+            printf 'recipe_sha256=%s\n' "$(sha256sum recipes/recipe.yml | cut -d' ' -f1)"
+            printf 'bluebuild_cli_version=%s\n' "v0.9.42"
+            printf 'iso_sha256=%s\n' "${iso_sha256}"
+            printf 'iso_format=%s\n' "ISO 9660 with El Torito boot catalog"
+            printf 'base_image=%s:%s\n' "${BASE_IMAGE}" "${IMAGE_VERSION}"
+            printf 'base_image_expected_digest=%s\n' "${BASE_IMAGE_DIGEST}"
+          } > artifacts/build-metadata.txt
+          cat artifacts/SHA256SUMS
+          cat artifacts/build-metadata.txt
+
+      - name: Capture UEFI guest boot evidence (diagnostic-first)
+        id: guest_boot
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p artifacts
+          result_file="artifacts/qemu-test-result.txt"
+          monitor="/tmp/tinymac-qemu-monitor"
+          ovmf_code="/usr/share/OVMF/OVMF_CODE_4M.fd"
+          ovmf_vars_template="/usr/share/OVMF/OVMF_VARS_4M.fd"
+          qemu_pid=""
+
+          finish() {
+            rc=$?
+            if [[ -n "${qemu_pid}" ]]; then
+              kill "${qemu_pid}" 2>/dev/null || true
+              wait "${qemu_pid}" 2>/dev/null || true
+            fi
+            if [[ ! -s "${result_file}" ]]; then
+              {
+                echo "result=FAIL"
+                echo "reason=guest_probe_aborted"
+                echo "exit_code=${rc}"
+              } > "${result_file}"
+            fi
+            rm -f "${monitor}"
+            exit "${rc}"
+          }
+          trap finish EXIT
+
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends qemu-system-x86 ovmf socat imagemagick tesseract-ocr
+          test -s "${ovmf_code}"
+          test -s "${ovmf_vars_template}"
+          cp "${ovmf_vars_template}" artifacts/OVMF_VARS.fd
+
+          qemu_args=(
+            -machine q35,accel=tcg
+            -cpu max
+            -m 4096
+            -smp 2
+            -drive "if=pflash,format=raw,readonly=on,file=${ovmf_code}"
+            -drive "if=pflash,format=raw,file=artifacts/OVMF_VARS.fd"
+            -cdrom artifacts/tinymac-os.iso
+            -boot order=d
+            -vga std
+            -display vnc=127.0.0.1:1
+            -serial file:artifacts/qemu-serial.log
+            -monitor "unix:${monitor},server,nowait"
+            -no-reboot
+            -no-shutdown
+          )
+          qemu-system-x86_64 "${qemu_args[@]}" > artifacts/qemu-stderr.log 2>&1 &
+          qemu_pid=$!
+
+          for attempt in $(seq 1 60); do
+            [[ -S "${monitor}" ]] && break
+            kill -0 "${qemu_pid}"
+            sleep 1
+          done
+          test -S "${monitor}"
+
+          # TCG emulation is slow. Capture at 60s and 180s rather than
+          # treating a 60-second timeout as proof that the guest cannot boot.
+          capture_frame() {
+            local label="$1"
+            printf "screendump artifacts/qemu-boot-screen-${label}.ppm\n" | socat -T 30 - UNIX-CONNECT:"${monitor}"
+            test -s "artifacts/qemu-boot-screen-${label}.ppm"
+            identify "artifacts/qemu-boot-screen-${label}.ppm" > "artifacts/qemu-boot-screen-${label}-identify.txt"
+            tesseract "artifacts/qemu-boot-screen-${label}.ppm" "artifacts/qemu-boot-screen-${label}" 2>/dev/null || true
+          }
+
+          sleep 60
+          capture_frame early
+          sleep 120
+          capture_frame late
+          printf 'info status\n' | socat -T 10 - UNIX-CONNECT:"${monitor}" > artifacts/qemu-monitor-status.txt
+          printf 'info block\n' | socat -T 10 - UNIX-CONNECT:"${monitor}" > artifacts/qemu-monitor-block.txt || true
+
+          # OCR is deliberately non-gating: localized/graphical boot screens
+          # can be valid while Tesseract recognizes no Fedora/GRUB text.
+          cat artifacts/qemu-boot-screen-early.txt artifacts/qemu-boot-screen-late.txt 2>/dev/null > artifacts/qemu-boot-ocr.txt || true
+          if grep -Eiq 'fedora|grub|start.*live|test this media|install to hard drive|plasma|anaconda' artifacts/qemu-boot-ocr.txt; then
+            ocr_marker="found"
+          else
+            ocr_marker="not_found"
+          fi
+
+          # Gate only on observable VM/display health, not OCR language guesses.
+          for label in early late; do
+            frame="artifacts/qemu-boot-screen-${label}.ppm"
+            read -r width height colors < <(identify -format '%w %h %k' "${frame}")
+            bytes="$(stat -c '%s' "${frame}")"
+            printf 'frame=%s width=%s height=%s colors=%s bytes=%s\\n' "${label}" "${width}" "${height}" "${colors}" "${bytes}" >> artifacts/qemu-frame-validation.txt
+            (( width >= 640 && height >= 480 && width <= 4096 && height <= 2160 ))
+            (( colors > 1 && bytes > 4096 ))
+          done
+          grep -Eiq 'VM status:[[:space:]]*running|status:[[:space:]]*running' artifacts/qemu-monitor-status.txt
+
+          {
+            echo "result=PASS"
+            echo "reason=qemu_running_and_two_valid_display_frames"
+            echo "capture_early_seconds=60"
+            echo "capture_late_seconds=180"
+            echo "ocr_marker=${ocr_marker}"
+            echo "ocr_is_advisory=true"
+            echo "This proves QEMU guest display activity, not a usable Fedora Live desktop."
+            echo "guest_running_status:"
+            cat artifacts/qemu-monitor-status.txt
+          } > "${result_file}"
+          cat "${result_file}"
+          # Deliberately defer the acceptance failure until after diagnostics
+          # have been uploaded in the next step.
+          trap - EXIT
+          kill "${qemu_pid}" 2>/dev/null || true
+          wait "${qemu_pid}" 2>/dev/null || true
+          rm -f "${monitor}"
+
+      - name: Upload ISO and guest diagnostics (even when boot probe fails)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tinymac-os-iso-diagnostics-${{ github.sha }}
+          path: |
+            artifacts/tinymac-os.iso
+            artifacts/SHA256SUMS
+            artifacts/build-metadata.txt
+            artifacts/iso-file-type.txt
+            artifacts/boot-catalog-report.txt
+            artifacts/base-image-resolution.txt
+            artifacts/OVMF_VARS.fd
+            artifacts/qemu-test-result.txt
+            artifacts/qemu-monitor-status.txt
+            artifacts/qemu-monitor-block.txt
+            artifacts/qemu-stderr.log
+            artifacts/qemu-serial.log
+            artifacts/qemu-boot-screen-early.ppm
+            artifacts/qemu-boot-screen-late.ppm
+            artifacts/qemu-boot-screen-early.txt
+            artifacts/qemu-boot-screen-late.txt
+            artifacts/qemu-boot-screen-early-identify.txt
+            artifacts/qemu-boot-screen-late-identify.txt
+            artifacts/qemu-boot-ocr.txt
+            artifacts/qemu-frame-validation.txt
+          if-no-files-found: warn
+          compression-level: 0
+          retention-days: 7
+
+      - name: Enforce guest boot acceptance after evidence upload
+        if: always() && steps.guest_boot.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q '^result=PASS$' artifacts/qemu-test-result.txt

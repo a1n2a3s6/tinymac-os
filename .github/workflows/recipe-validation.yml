@@ -1,0 +1,39 @@
+name: Validate BlueBuild recipe
+
+on:
+  pull_request:
+    paths:
+      - "recipes/**"
+      - ".github/workflows/recipe-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "recipes/**"
+      - ".github/workflows/recipe-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recipe-schema:
+    name: Validate recipe schema
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Install schema validator
+        run: python -m pip install --disable-pip-version-check check-jsonschema
+
+      - name: Validate tinymac OS recipe
+        run: >-
+          check-jsonschema
+          --schemafile https://schema.blue-build.org/recipe-v1.json
+          --base-uri https://schema.blue-build.org/
+          recipes/recipe.yml

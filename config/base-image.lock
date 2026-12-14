@@ -1,0 +1,5 @@
+# Expected upstream manifest digest for the M0 validation baseline.
+# Update this digest only through a reviewed change after checking the upstream tag.
+BASE_IMAGE=ghcr.io/blue-build/base-images/fedora-kinoite
+IMAGE_VERSION=45
+BASE_IMAGE_DIGEST=sha256:eb3ca26dcd28aca03f82d7556fb8cd65560bcd4ea12cb80cee89c6a3cdd3617e
