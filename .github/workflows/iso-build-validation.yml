@@ -200,7 +200,10 @@ jobs:
             read -r width height < <(identify -format '%w %h' "${frame}")
             (( width >= 640 && height >= 480 && width <= 4096 && height <= 2160 ))
             colors="$(identify -format '%k' "${frame}")"
-            (( colors > 256 ))
+            bytes="$(stat -c '%s' "${frame}")"
+            # Text-mode firmware/GRUB screens may use only a few colors;
+            # reject empty/flat frames without requiring a graphical desktop.
+            (( colors > 1 && bytes > 4096 ))
             tesseract "${frame}" "${frame%.ppm}" 2>/dev/null
           done
 
