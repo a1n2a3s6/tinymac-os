@@ -6,7 +6,7 @@ on:
       - "recipes/**"
       - ".github/workflows/recipe-validation.yml"
   push:
-    branches: [main]
+    branches: [main, m0/alpha-candidate-validation]
     paths:
       - "recipes/**"
       - ".github/workflows/recipe-validation.yml"
