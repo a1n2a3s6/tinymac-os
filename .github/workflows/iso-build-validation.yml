@@ -161,256 +161,28 @@ jobs:
           cat artifacts/SHA256SUMS
           cat artifacts/build-metadata.txt
 
-      - name: Capture UEFI guest boot evidence (diagnostic-first)
+      - name: Install QEMU installation-test dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends qemu-system-x86 qemu-utils ovmf xorriso imagemagick tesseract-ocr
+
+      - name: Install tinymac to a virtual disk and verify the installed desktop
         id: guest_boot
         shell: bash
         run: |
-          set -Eeuo pipefail
-          mkdir -p artifacts
-          result_file="artifacts/qemu-test-result.txt"
-          qmp_socket="/tmp/tinymac-qemu-qmp.sock"
-          qga_socket="/tmp/tinymac-qemu-qga.sock"
-          ovmf_code="/usr/share/OVMF/OVMF_CODE_4M.fd"
-          ovmf_vars_template="/usr/share/OVMF/OVMF_VARS_4M.fd"
-          qemu_pid=""
+          set -euo pipefail
+          python3 -m py_compile scripts/ci/validate-installed-vm.py
+          python3 scripts/ci/validate-installed-vm.py \
+            --iso artifacts/tinymac-os.iso \
+            --artifacts artifacts
 
-          finish() {
-            rc=$?
-            if [[ -n "${qemu_pid}" ]]; then
-              kill "${qemu_pid}" 2>/dev/null || true
-              wait "${qemu_pid}" 2>/dev/null || true
-            fi
-            if [[ ! -s "${result_file}" ]]; then
-              {
-                echo "result=FAIL"
-                echo "reason=guest_probe_aborted"
-                echo "exit_code=${rc}"
-              } > "${result_file}"
-            fi
-            rm -f "${qmp_socket}" "${qga_socket}"
-            exit "${rc}"
-          }
-          trap finish EXIT
-
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends qemu-system-x86 ovmf imagemagick tesseract-ocr
-          test -s "${ovmf_code}"
-          test -s "${ovmf_vars_template}"
-          cp "${ovmf_vars_template}" artifacts/OVMF_VARS.fd
-
-          qemu_args=(
-            -machine q35,accel=tcg
-            -cpu max
-            -m 4096
-            -smp 2
-            -drive "if=pflash,format=raw,readonly=on,file=${ovmf_code}"
-            -drive "if=pflash,format=raw,file=artifacts/OVMF_VARS.fd"
-            -cdrom artifacts/tinymac-os.iso
-            -boot order=d
-            -vga std
-            -display none
-            -serial file:artifacts/qemu-serial.log
-            -qmp "unix:${qmp_socket},server=on,wait=off"
-            -chardev "socket,path=${qga_socket},server=on,wait=off,id=qga0"
-            -device virtio-serial
-            -device virtserialport,chardev=qga0,name=org.qemu.guest_agent.0
-            -no-reboot
-            -no-shutdown
-          )
-          qemu-system-x86_64 "${qemu_args[@]}" > artifacts/qemu-stderr.log 2>&1 &
-          qemu_pid=$!
-
-          for attempt in $(seq 1 60); do
-            [[ -S "${qmp_socket}" ]] && break
-            kill -0 "${qemu_pid}"
-            sleep 1
-          done
-          test -S "${qmp_socket}"
-
-          qmp_command() {
-            local command="$1"
-            local arguments="${2-}"
-            python3 - "${qmp_socket}" "${command}" "${arguments}" <<'PY'
-          import json
-          import socket
-          import sys
-
-          path, command, raw_arguments = sys.argv[1:4]
-          arguments = json.loads(raw_arguments) if raw_arguments else {}
-          sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-          sock.settimeout(30)
-          sock.connect(path)
-          stream = sock.makefile("rwb", buffering=0)
-
-          def receive():
-              while True:
-                  line = stream.readline()
-                  if not line:
-                      raise RuntimeError("QMP socket closed before a response")
-                  message = json.loads(line)
-                  if "QMP" in message or "event" in message:
-                      continue
-                  return message
-
-          greeting = receive()
-          if "QMP" not in greeting:
-              raise RuntimeError(f"Unexpected QMP greeting: {greeting!r}")
-
-          def execute(name, args=None, request_id=1):
-              request = {"execute": name, "id": request_id}
-              if args:
-                  request["arguments"] = args
-              stream.write((json.dumps(request) + "\r\n").encode())
-              while True:
-                  response = receive()
-                  if response.get("id") == request_id:
-                      if "error" in response:
-                          raise RuntimeError(f"{name} failed: {response['error']}")
-                      return response.get("return")
-
-          execute("qmp_capabilities", request_id=1)
-          print(json.dumps(execute(command, arguments, request_id=2)))
-          sock.close()
-          PY
-          }
-
-          capture_frame() {
-            local label="$1"
-            local frame
-            frame="$(realpath "artifacts/qemu-boot-screen-${label}.png")"
-            qmp_command screendump "{\"filename\":\"${frame}\",\"format\":\"png\"}" > "artifacts/qmp-screendump-${label}.json"
-            test -s "artifacts/qemu-boot-screen-${label}.png"
-            identify "artifacts/qemu-boot-screen-${label}.png" > "artifacts/qemu-boot-screen-${label}-identify.txt"
-            tesseract "artifacts/qemu-boot-screen-${label}.png" "artifacts/qemu-boot-screen-${label}" 2>/dev/null || true
-          }
-
-          sleep 60
-          capture_frame early
-          sleep 120
-          capture_frame late
-          qmp_command query-status > artifacts/qemu-query-status.json
-          qmp_command query-block > artifacts/qemu-query-block.json
-
-          # Wait for a guest-side signal; QEMU being alive is not a boot result.
-          python3 - "${qga_socket}" > artifacts/qemu-guest-system-info.txt <<'PY'
-          import base64
-          import json
-          import socket
-          import sys
-          import time
-
-          path = sys.argv[1]
-
-          def request(command, arguments=None):
-              sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-              sock.settimeout(15)
-              sock.connect(path)
-              stream = sock.makefile("rwb", buffering=0)
-              payload = {"execute": command}
-              if arguments is not None:
-                  payload["arguments"] = arguments
-              stream.write((json.dumps(payload) + "\n").encode())
-              while True:
-                  line = stream.readline()
-                  if not line:
-                      raise RuntimeError(f"QGA disconnected during {command}")
-                  message = json.loads(line)
-                  if "error" in message:
-                      raise RuntimeError(f"{command}: {message['error']}")
-                  if "return" in message:
-                      sock.close()
-                      return message["return"]
-
-          agent_ready = False
-          for attempt in range(120):
-              try:
-                  request("guest-ping")
-                  agent_ready = True
-                  break
-              except (OSError, RuntimeError, json.JSONDecodeError):
-                  time.sleep(2)
-          if not agent_ready:
-              raise SystemExit("QEMU guest agent did not become ready within 240 seconds")
-
-          probe = r"""
-          set +e
-          echo "guest_uname_begin"; uname -a
-          echo "guest_os_release_begin"; cat /etc/os-release
-          echo "guest_systemd_state=$(systemctl is-system-running 2>/dev/null)"
-          echo "guest_sddm_state=$(systemctl is-active sddm 2>/dev/null)"
-          echo "guest_plasmashell_pids=$(pgrep -x plasmashell | paste -sd, -)"
-          echo "guest_kwin_wayland_pids=$(pgrep -x kwin_wayland | paste -sd, -)"
-          echo "guest_konsole_path=$(command -v konsole 2>/dev/null)"
-          echo "guest_dolphin_path=$(command -v dolphin 2>/dev/null)"
-          echo "guest_systemsettings_path=$(command -v systemsettings 2>/dev/null)"
-          echo "guest_sessions_begin"; loginctl list-sessions --no-legend
-          echo "guest_network_begin"; ip -brief address
-          echo "guest_storage_begin"; df -h
-          echo "guest_memory_begin"; free -h
-          echo "guest_failed_units_begin"; systemctl --failed --no-legend
-          """
-          started = request("guest-exec", {
-              "path": "/usr/bin/bash",
-              "arg": ["-lc", probe],
-              "capture-output": True
-          })
-          pid = started["pid"]
-          for attempt in range(120):
-              status = request("guest-exec-status", {"pid": pid})
-              if status.get("exited"):
-                  if status.get("out-data"):
-                      sys.stdout.write(base64.b64decode(status["out-data"]).decode("utf-8", "replace"))
-                  if status.get("err-data"):
-                      sys.stderr.write(base64.b64decode(status["err-data"]).decode("utf-8", "replace"))
-                  if status.get("exitcode", 1) != 0:
-                      raise SystemExit(status["exitcode"])
-                  break
-              time.sleep(1)
-          else:
-              raise SystemExit("Guest diagnostic command timed out")
-          PY
-
-          grep -q '^guest_os_release_begin$' artifacts/qemu-guest-system-info.txt
-          grep -q '^guest_sddm_state=active$' artifacts/qemu-guest-system-info.txt
-          grep -Eq '^guest_plasmashell_pids=[0-9]+' artifacts/qemu-guest-system-info.txt
-          grep -Eq '^guest_kwin_wayland_pids=[0-9]+' artifacts/qemu-guest-system-info.txt
-          grep -Eq '^guest_konsole_path=/' artifacts/qemu-guest-system-info.txt
-          grep -Eq '^guest_dolphin_path=/' artifacts/qemu-guest-system-info.txt
-          grep -Eq '^guest_systemsettings_path=/' artifacts/qemu-guest-system-info.txt
-          grep -q '^guest_network_begin$' artifacts/qemu-guest-system-info.txt
-          grep -q '^guest_storage_begin$' artifacts/qemu-guest-system-info.txt
-          grep -q '^guest_memory_begin$' artifacts/qemu-guest-system-info.txt
-
-          for label in early late; do
-            frame="artifacts/qemu-boot-screen-${label}.png"
-            read -r width height colors < <(identify -format '%w %h %k' "${frame}")
-            bytes="$(stat -c '%s' "${frame}")"
-            printf 'frame=%s width=%s height=%s colors=%s bytes=%s\n' "${label}" "${width}" "${height}" "${colors}" "${bytes}" >> artifacts/qemu-frame-validation.txt
-            (( width >= 640 && height >= 480 && width <= 4096 && height <= 2160 ))
-            (( colors > 1 && bytes > 4096 ))
-          done
-          grep -q '"status"[[:space:]]*:[[:space:]]*"running"' artifacts/qemu-query-status.json
-
-          {
-            echo "result=PASS"
-            echo "reason=guest_agent_confirmed_live_linux_kde_session"
-            echo "capture_early_seconds=60"
-            echo "capture_late_seconds=180"
-            echo "Guest-side command execution, SDDM, Plasma, KWin, Konsole, Dolphin, and System Settings checks passed."
-            cat artifacts/qemu-query-status.json
-          } > "${result_file}"
-          cat artifacts/qemu-guest-system-info.txt
-          cat "${result_file}"
-          trap - EXIT
-          kill "${qemu_pid}" 2>/dev/null || true
-          wait "${qemu_pid}" 2>/dev/null || true
-          rm -f "${qmp_socket}" "${qga_socket}"
-
-      - name: Upload ISO and guest diagnostics (even when boot probe fails)
+      - name: Upload ISO and installation diagnostics (even when tests fail)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: tinymac-os-iso-diagnostics-${{ github.sha }}
+          name: tinymac-os-install-validation-${{ github.sha }}
           path: |
             artifacts/tinymac-os.iso
             artifacts/SHA256SUMS
@@ -418,28 +190,37 @@ jobs:
             artifacts/iso-file-type.txt
             artifacts/boot-catalog-report.txt
             artifacts/base-image-resolution.txt
-            artifacts/OVMF_VARS.fd
-            artifacts/qemu-test-result.txt
-            artifacts/qemu-query-status.json
-            artifacts/qemu-query-block.json
-            artifacts/qemu-guest-system-info.txt
-            artifacts/qemu-stderr.log
-            artifacts/qemu-serial.log
-            artifacts/qemu-boot-screen-early.png
-            artifacts/qemu-boot-screen-late.png
-            artifacts/qemu-boot-screen-early.txt
-            artifacts/qemu-boot-screen-late.txt
-            artifacts/qemu-boot-screen-early-identify.txt
-            artifacts/qemu-boot-screen-late-identify.txt
-            artifacts/qemu-boot-ocr.txt
-            artifacts/qemu-frame-validation.txt
+            artifacts/OVMF_VARS-installed.fd
+            artifacts/installation-result.txt
+            artifacts/tinymac-os-alpha.qcow2
+            artifacts/vm-export-status.txt
+            artifacts/tinymac-kickstart-oemdrv.iso
+            artifacts/kickstart-oemdrv/ks.cfg
+            artifacts/qemu-img-create.log
+            artifacts/qemu-img-export.log
+            artifacts/qemu-install-stderr.log
+            artifacts/qemu-installed-stderr.log
+            artifacts/qemu-install-serial.log
+            artifacts/qemu-installed-serial.log
+            artifacts/installer-early.png
+            artifacts/installer-middle.png
+            artifacts/installer-late.png
+            artifacts/installed-desktop.png
+            artifacts/installed-terminal.png
+            artifacts/installed-after-reboot.png
+            artifacts/installed-system-info.txt
+            artifacts/installed-system-after-reboot.txt
+            artifacts/developer-workflows.txt
+            artifacts/terminal-interaction.txt
           if-no-files-found: warn
           compression-level: 0
           retention-days: 7
 
-      - name: Enforce guest boot acceptance after evidence upload
+      - name: Enforce installation and installed-system acceptance
         if: always() && steps.guest_boot.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
-          grep -q '^result=PASS$' artifacts/qemu-test-result.txt
+          grep -q '^result=PASS$' artifacts/installation-result.txt
+          grep -q '^installed_disk_boot=PASS$' artifacts/installation-result.txt
+          grep -q '^reboot_persistence=PASS$' artifacts/installation-result.txt
