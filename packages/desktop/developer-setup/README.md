@@ -5,7 +5,7 @@ This XDG desktop entry exposes the real `tinymac-dev list` command through Konso
 Install for the current user:
 
 ```sh
-./packages/desktop/developer-setup/install-user.sh
+bash packages/desktop/developer-setup/install-user.sh
 ```
 
 The script creates a Python virtual environment under the user's XDG data directory, installs the local package without dependencies, links the command under `~/.local/bin`, and copies the desktop entry into the user's XDG applications directory. It does not use sudo or modify system files. The desktop session must resolve `tinymac-dev` in its PATH, and Konsole must be installed.
