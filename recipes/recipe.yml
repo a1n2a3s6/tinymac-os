@@ -33,6 +33,7 @@ modules:
         - cmake
         - ripgrep
         - fd-find
+        - qemu-guest-agent
 
   # A visible project identity without impersonating Fedora's OS identity.
   - type: script
@@ -54,6 +55,7 @@ modules:
         Project: https://github.com/a1n2a3s6/tinymac-os
         EOF
         chmod 0644 /usr/share/tinymac/release /etc/motd
+        systemctl enable qemu-guest-agent.service
 
   # BlueBuild image signing. CI currently uses ephemeral keys and does not publish.
   - type: signing
