@@ -6,6 +6,13 @@ on:
       - "recipes/**"
       - "config/base-image.lock"
       - ".github/workflows/iso-build-validation.yml"
+  push:
+    branches:
+      - "m0/alpha-candidate-validation"
+    paths:
+      - "recipes/**"
+      - "config/base-image.lock"
+      - ".github/workflows/iso-build-validation.yml"
   workflow_dispatch:
 
 permissions:
