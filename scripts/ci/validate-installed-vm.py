@@ -209,6 +209,7 @@ echo "install_marker=$(cat /var/lib/tinymac/ci-install-marker 2>/dev/null)"
 echo "persistence_marker=$(cat /var/home/tinymac-test/tinymac-ci-persist.txt 2>/dev/null)"
 echo "guest_uname=$(uname -a)"
 echo "guest_os_release_begin"; cat /etc/os-release
+echo "tinymac_release_begin"; cat /usr/share/tinymac/release
 echo "guest_systemd_state=$(systemctl is-system-running 2>/dev/null)"
 echo "guest_sddm_state=$(systemctl is-active sddm 2>/dev/null)"
 echo "guest_plasmashell_pids=$(pgrep -x plasmashell | paste -sd, -)"
@@ -229,6 +230,7 @@ echo "guest_failed_units_begin"; systemctl --failed --no-legend
 
 def verify_desktop(text: str, after_reboot: bool = False) -> None:
     require(text, r"install_marker=installed-by=tinymac-ci", "Installed-system marker missing")
+    require(text, r"tinymac OS 0.1.0-alpha.1", "tinymac release identity file missing")
     require(text, r"guest_sddm_state=active", "SDDM is not active")
     require(text, r"guest_plasmashell_pids=[0-9]", "Plasma shell is not running")
     require(text, r"guest_kwin_wayland_pids=[0-9]", "KWin Wayland is not running")
@@ -338,6 +340,31 @@ def main() -> int:
         info = probe(qga_socket)
         (artifacts / "installed-system-info.txt").write_text(info, encoding="utf-8")
         verify_desktop(info)
+
+        developer = guest_exec(qga_socket, r"""set -euo pipefail
+project=/var/home/tinymac-test/tinymac-ci-project
+mkdir -p "$project"
+cd "$project"
+git init -q
+git config user.name "tinymac CI"
+git config user.email "tinymac-ci@example.invalid"
+printf "print('python=PASS')\\n" > hello.py
+python3 hello.py
+printf "console.log('node=PASS')\\n" > hello.js
+node hello.js
+printf '#include <stdio.h>\\nint main(void) { puts("c=PASS"); return 0; }\\n' > hello.c
+gcc hello.c -o hello
+./hello
+git add hello.py hello.js hello.c
+git commit -qm "test: verify developer toolchain"
+test -z "$(git status --porcelain)"
+echo "git=PASS"
+echo "npm_version=$(npm --version)"
+""")
+        (artifacts / "developer-workflows.txt").write_text(developer, encoding="utf-8")
+        for marker in ("python=PASS", "node=PASS", "c=PASS", "git=PASS"):
+            if marker not in developer:
+                raise RuntimeError(f"Developer workflow did not report {marker}")
 
         qmp(qmp_system, "send-key", {"keys": [
             {"type": "qcode", "data": "ctrl"},
