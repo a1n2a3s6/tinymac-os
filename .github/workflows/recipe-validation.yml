@@ -7,9 +7,6 @@ on:
       - ".github/workflows/recipe-validation.yml"
   push:
     branches: [main, m0/alpha-candidate-validation]
-    paths:
-      - "recipes/**"
-      - ".github/workflows/recipe-validation.yml"
   workflow_dispatch:
 
 permissions:
@@ -37,3 +34,6 @@ jobs:
           --schemafile https://schema.blue-build.org/recipe-v1.json
           --base-uri https://schema.blue-build.org/
           recipes/recipe.yml
+
+      - name: Compile the installed-VM validation harness
+        run: python -m py_compile scripts/ci/validate-installed-vm.py
