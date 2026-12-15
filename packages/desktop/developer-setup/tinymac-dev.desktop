@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Developer Environments (tinymac)
+GenericName=Developer Environment Manager
+Comment=Inspect and manage isolated Toolbox development environments
+Exec=konsole --hold -e tinymac-dev list
+Icon=utilities-terminal
+Terminal=false
+Categories=Development;System;
+Keywords=toolbox;podman;containers;developer;environment;
+StartupNotify=true
+TryExec=konsole
