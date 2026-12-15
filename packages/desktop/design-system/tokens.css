@@ -1,0 +1,71 @@
+/* tinymac design tokens. Keep semantic roles stable across desktop surfaces. */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --tm-canvas: #F5F7FA;
+  --tm-surface: #FFFFFF;
+  --tm-surface-raised: #FFFFFF;
+  --tm-text-primary: #17212B;
+  --tm-text-secondary: #596777;
+  --tm-border: #DCE3EA;
+  --tm-accent: #315F9B;
+  --tm-accent-strong: #244B7D;
+  --tm-success: #287A59;
+  --tm-warning: #94651D;
+  --tm-danger: #A23E45;
+  --tm-focus: #245FA8;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --tm-canvas: #11151B;
+  --tm-surface: #1A2029;
+  --tm-surface-raised: #222B36;
+  --tm-text-primary: #E8EDF3;
+  --tm-text-secondary: #A5B1BF;
+  --tm-border: #303B48;
+  --tm-accent: #8CB7EE;
+  --tm-accent-strong: #A7CBF7;
+  --tm-success: #78C6A2;
+  --tm-warning: #E6BD72;
+  --tm-danger: #E58B91;
+  --tm-focus: #A7CBF7;
+}
+
+:root {
+  --tm-font-sans: Inter, "Noto Sans", sans-serif;
+  --tm-font-mono: "JetBrains Mono", "Noto Sans Mono", monospace;
+  --tm-text-xs: 0.75rem;
+  --tm-text-sm: 0.875rem;
+  --tm-text-md: 1rem;
+  --tm-text-lg: 1.125rem;
+  --tm-text-xl: 1.375rem;
+  --tm-space-1: 4px;
+  --tm-space-2: 8px;
+  --tm-space-3: 12px;
+  --tm-space-4: 16px;
+  --tm-space-5: 20px;
+  --tm-space-6: 24px;
+  --tm-space-8: 32px;
+  --tm-radius-sm: 6px;
+  --tm-radius-md: 10px;
+  --tm-radius-lg: 14px;
+  --tm-control-height: 36px;
+  --tm-focus-ring-width: 2px;
+  --tm-motion-fast: 100ms;
+  --tm-motion-normal: 160ms;
+}
+
+:focus-visible {
+  outline: var(--tm-focus-ring-width) solid var(--tm-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
