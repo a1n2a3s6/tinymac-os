@@ -15,7 +15,7 @@ The M0 candidate recipe targets Fedora Kinoite 45, but the current recipe does n
 From the repository root:
 
 ```sh
-./packages/desktop/developer-setup/install-user.sh
+bash packages/desktop/developer-setup/install-user.sh
 ```
 
 The installer creates a private virtual environment and application entry under the user's XDG data directory and a command link under `~/.local/bin`. Ensure that directory is in PATH. No administrator privileges are needed.
