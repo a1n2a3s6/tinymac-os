@@ -267,7 +267,7 @@ jobs:
             local label="$1"
             local frame
             frame="$(realpath "artifacts/qemu-boot-screen-${label}.png")"
-            qmp_command screendump "{\\"filename\\":\\"${frame}\\",\\"format\\":\\"png\\"}" > "artifacts/qmp-screendump-${label}.json"
+            qmp_command screendump "{\"filename\":\"${frame}\",\"format\":\"png\"}" > "artifacts/qmp-screendump-${label}.json"
             test -s "artifacts/qemu-boot-screen-${label}.png"
             identify "artifacts/qemu-boot-screen-${label}.png" > "artifacts/qemu-boot-screen-${label}-identify.txt"
             tesseract "artifacts/qemu-boot-screen-${label}.png" "artifacts/qemu-boot-screen-${label}" 2>/dev/null || true
@@ -284,7 +284,7 @@ jobs:
             frame="artifacts/qemu-boot-screen-${label}.png"
             read -r width height colors < <(identify -format '%w %h %k' "${frame}")
             bytes="$(stat -c '%s' "${frame}")"
-            printf 'frame=%s width=%s height=%s colors=%s bytes=%s\\n' "${label}" "${width}" "${height}" "${colors}" "${bytes}" >> artifacts/qemu-frame-validation.txt
+            printf 'frame=%s width=%s height=%s colors=%s bytes=%s\n' "${label}" "${width}" "${height}" "${colors}" "${bytes}" >> artifacts/qemu-frame-validation.txt
             (( width >= 640 && height >= 480 && width <= 4096 && height <= 2160 ))
             (( colors > 1 && bytes > 4096 ))
           done
