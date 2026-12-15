@@ -215,15 +215,14 @@ jobs:
           # protocol is not a reliable machine interface for a CI pipe.
           qmp_command() {
             local command="$1"
-            local arguments="${2:-{}}"
+            local arguments="${2-}"
             python3 - "${qmp_socket}" "${command}" "${arguments}" <<'PY'
           import json
           import socket
           import sys
-          import time
-
+          
           path, command, raw_arguments = sys.argv[1:4]
-          arguments = json.loads(raw_arguments)
+          arguments = json.loads(raw_arguments) if raw_arguments else {}
           sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
           sock.settimeout(30)
           sock.connect(path)
@@ -249,7 +248,7 @@ jobs:
               request = {"execute": name, "id": request_id}
               if args:
                   request["arguments"] = args
-              stream.write((json.dumps(request) + "\\r\\n").encode())
+              stream.write((json.dumps(request) + "\r\n").encode())
               while True:
                   response = receive()
                   if response.get("id") == request_id:
