@@ -88,9 +88,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends skopeo
           base_ref="${BASE_IMAGE}:${IMAGE_VERSION}"
+          pinned_ref="${BASE_IMAGE}:${IMAGE_VERSION}@${BASE_IMAGE_DIGEST}"
+          grep -Fqx "base-image: ${BASE_IMAGE}" recipes/recipe.yml
+          grep -Fqx "image-version: \"${IMAGE_VERSION}@${BASE_IMAGE_DIGEST}\"" recipes/recipe.yml
           resolved_digest="$(skopeo inspect --format '{{.Digest}}' "docker://${base_ref}")"
+          pinned_digest="$(skopeo inspect --format '{{.Digest}}' "docker://${pinned_ref}")"
           printf 'base_ref=%s\nexpected_digest=%s\nresolved_digest=%s\n' "${base_ref}" "${BASE_IMAGE_DIGEST}" "${resolved_digest}" | tee artifacts/base-image-resolution.txt
-          if [[ "${resolved_digest}" != "${BASE_IMAGE_DIGEST}" ]]; then
+          if [[ "${resolved_digest}" != "${BASE_IMAGE_DIGEST}" || "${pinned_digest}" != "${BASE_IMAGE_DIGEST}" ]]; then
             echo "::error::Base image digest drift detected. Update config/base-image.lock through review."
             exit 1
           fi
