@@ -8,7 +8,7 @@ version: 1
 name: tinymac-os
 description: tinymac OS 0.1.0-alpha.1 — experimental KDE workstation with a focused developer toolchain.
 base-image: ghcr.io/blue-build/base-images/fedora-kinoite
-image-version: "45"
+image-version: "45@sha256:2bf1f2d84f0e99ce779e51ff4c1041793136f50cb4089556413a948746c9cd7a"
 
 modules:
   # Install a small, useful developer baseline without replacing the upstream desktop.
@@ -33,6 +33,7 @@ modules:
         - cmake
         - ripgrep
         - fd-find
+        - qemu-guest-agent
 
   # A visible project identity without impersonating Fedora's OS identity.
   - type: script
@@ -54,6 +55,7 @@ modules:
         Project: https://github.com/a1n2a3s6/tinymac-os
         EOF
         chmod 0644 /usr/share/tinymac/release /etc/motd
+        systemctl enable qemu-guest-agent.service
 
   # BlueBuild image signing. CI currently uses ephemeral keys and does not publish.
   - type: signing

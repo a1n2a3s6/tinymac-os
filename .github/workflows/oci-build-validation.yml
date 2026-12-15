@@ -66,13 +66,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends skopeo
           base_ref="${BASE_IMAGE}:${IMAGE_VERSION}"
+          pinned_ref="${BASE_IMAGE}@${BASE_IMAGE_DIGEST}"
+          recipe_ref="${BASE_IMAGE}:${IMAGE_VERSION}@${BASE_IMAGE_DIGEST}"
+          grep -Fqx "base-image: ${BASE_IMAGE}" recipes/recipe.yml
+          grep -Fqx "image-version: \"${IMAGE_VERSION}@${BASE_IMAGE_DIGEST}\"" recipes/recipe.yml
           resolved_digest="$(skopeo inspect --format '{{.Digest}}' "docker://${base_ref}")"
-          printf 'base_ref=%s\nexpected_digest=%s\nresolved_digest=%s\n' "${base_ref}" "${BASE_IMAGE_DIGEST}" "${resolved_digest}"
-          if [[ "${resolved_digest}" != "${BASE_IMAGE_DIGEST}" ]]; then
+          pinned_digest="$(skopeo inspect --format '{{.Digest}}' "docker://${pinned_ref}")"
+          printf 'base_ref=%s\nrecipe_ref=%s\npinned_ref=%s\nexpected_digest=%s\nresolved_digest=%s\npinned_digest=%s\n' "${base_ref}" "${recipe_ref}" "${pinned_ref}" "${BASE_IMAGE_DIGEST}" "${resolved_digest}" "${pinned_digest}"
+          if [[ "${resolved_digest}" != "${BASE_IMAGE_DIGEST}" || "${pinned_digest}" != "${BASE_IMAGE_DIGEST}" ]]; then
             echo "::error::Base image digest drift detected. Update config/base-image.lock through review."
             exit 1
           fi
-          printf 'BASE_IMAGE=%s\nIMAGE_VERSION=%s\nBASE_IMAGE_DIGEST=%s\n' "${BASE_IMAGE}" "${IMAGE_VERSION}" "${BASE_IMAGE_DIGEST}" >> "$GITHUB_ENV"
+          printf 'BASE_IMAGE=%s\nIMAGE_VERSION=%s\nBASE_IMAGE_DIGEST=%s\nBASE_IMAGE_REF=%s\n' "${BASE_IMAGE}" "${IMAGE_VERSION}" "${BASE_IMAGE_DIGEST}" "${pinned_ref}" >> "$GITHUB_ENV"
 
       - name: Prepare OCI archive output directory
         shell: bash
@@ -117,7 +122,7 @@ jobs:
           {
             printf 'source_commit=%s\n' "${GITHUB_SHA}"
             printf 'recipe_sha256=%s\n' "$(sha256sum recipes/recipe.yml | cut -d' ' -f1)"
-            printf 'base_image=%s:%s\n' "${BASE_IMAGE}" "${IMAGE_VERSION}"
+            printf 'base_image=%s:%s@%s\n' "${BASE_IMAGE}" "${IMAGE_VERSION}" "${BASE_IMAGE_DIGEST}"
             printf 'base_image_expected_digest=%s\n' "${BASE_IMAGE_DIGEST}"
             printf 'oci_manifest_digest=%s\n' "${manifest_digest}"
             printf 'archive_sha256=%s\n' "${archive_sha256}"
