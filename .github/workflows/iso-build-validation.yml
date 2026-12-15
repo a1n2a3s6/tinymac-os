@@ -6,6 +6,9 @@ on:
       - "recipes/**"
       - "config/base-image.lock"
       - ".github/workflows/iso-build-validation.yml"
+  push:
+    branches:
+      - "m0/fix-qemu-qmp-validation"
   workflow_dispatch:
 
 permissions:
