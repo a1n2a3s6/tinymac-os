@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tinymac-dev"
+version = "0.1.0"
+description = "User-scoped developer environment management for tinymac OS"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [{ name = "tinymac OS contributors" }]
+dependencies = []
+
+[project.scripts]
+tinymac-dev = "tinymac_dev.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
