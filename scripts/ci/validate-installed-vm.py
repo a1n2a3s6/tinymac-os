@@ -348,11 +348,11 @@ cd "$project"
 git init -q
 git config user.name "tinymac CI"
 git config user.email "tinymac-ci@example.invalid"
-printf "print('python=PASS')\\n" > hello.py
+printf "print('python=PASS')\n" > hello.py
 python3 hello.py
-printf "console.log('node=PASS')\\n" > hello.js
+printf "console.log('node=PASS')\n" > hello.js
 node hello.js
-printf '#include <stdio.h>\\nint main(void) { puts("c=PASS"); return 0; }\\n' > hello.c
+printf '#include <stdio.h>\nint main(void) { puts("c=PASS"); return 0; }\n' > hello.c
 gcc hello.c -o hello
 ./hello
 git add hello.py hello.js hello.c
