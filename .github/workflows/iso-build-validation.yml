@@ -95,18 +95,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends skopeo
           base_ref="${BASE_IMAGE}:${IMAGE_VERSION}"
-          pinned_ref="${BASE_IMAGE}@${BASE_IMAGE_DIGEST}"
           recipe_ref="${BASE_IMAGE}:${IMAGE_VERSION}@${BASE_IMAGE_DIGEST}"
+          digest_ref="${BASE_IMAGE}@${BASE_IMAGE_DIGEST}"
           grep -Fqx "base-image: ${BASE_IMAGE}" recipes/recipe.yml
           grep -Fqx "image-version: \"${IMAGE_VERSION}@${BASE_IMAGE_DIGEST}\"" recipes/recipe.yml
           resolved_digest="$(skopeo inspect --format '{{.Digest}}' "docker://${base_ref}")"
-          pinned_digest="$(skopeo inspect --format '{{.Digest}}' "docker://${pinned_ref}")"
-          printf 'base_ref=%s\nrecipe_ref=%s\npinned_ref=%s\nexpected_digest=%s\nresolved_digest=%s\npinned_digest=%s\n' "${base_ref}" "${recipe_ref}" "${pinned_ref}" "${BASE_IMAGE_DIGEST}" "${resolved_digest}" "${pinned_digest}" | tee artifacts/base-image-resolution.txt
+          pinned_digest="$(skopeo inspect --format '{{.Digest}}' "docker://${digest_ref}")"
+          printf 'tag_ref=%s\nrecipe_ref=%s\ndigest_ref=%s\nexpected_digest=%s\nresolved_digest=%s\npinned_digest=%s\n' "${base_ref}" "${recipe_ref}" "${digest_ref}" "${BASE_IMAGE_DIGEST}" "${resolved_digest}" "${pinned_digest}" | tee artifacts/base-image-resolution.txt
           if [[ "${resolved_digest}" != "${BASE_IMAGE_DIGEST}" || "${pinned_digest}" != "${BASE_IMAGE_DIGEST}" ]]; then
-            echo "::error::Base image digest drift detected. Update config/base-image.lock through review."
+            echo "::error::Base image tag and immutable digest do not match the reviewed lock."
             exit 1
           fi
-          printf 'BASE_IMAGE=%s\nIMAGE_VERSION=%s\nBASE_IMAGE_DIGEST=%s\nBASE_IMAGE_REF=%s\n' "${BASE_IMAGE}" "${IMAGE_VERSION}" "${BASE_IMAGE_DIGEST}" "${pinned_ref}" >> "$GITHUB_ENV"
+          printf 'BASE_IMAGE=%s\nIMAGE_VERSION=%s\nBASE_IMAGE_DIGEST=%s\nBASE_IMAGE_REF=%s\n' "${BASE_IMAGE}" "${IMAGE_VERSION}" "${BASE_IMAGE_DIGEST}" "${recipe_ref}" >> "$GITHUB_ENV"
 
       - name: Generate ISO from the validated local recipe
         shell: bash
@@ -227,8 +227,6 @@ jobs:
           done
           test -S "${qmp_socket}"
 
-          # Use QMP rather than the human monitor: HMP's readline/terminal
-          # protocol is not a reliable machine interface for a CI pipe.
           qmp_command() {
             local command="$1"
             local arguments="${2-}"
@@ -236,7 +234,7 @@ jobs:
           import json
           import socket
           import sys
-          
+
           path, command, raw_arguments = sys.argv[1:4]
           arguments = json.loads(raw_arguments) if raw_arguments else {}
           sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -250,9 +248,7 @@ jobs:
                   if not line:
                       raise RuntimeError("QMP socket closed before a response")
                   message = json.loads(line)
-                  if "QMP" in message:
-                      continue
-                  if "event" in message:
+                  if "QMP" in message or "event" in message:
                       continue
                   return message
 
@@ -264,7 +260,7 @@ jobs:
               request = {"execute": name, "id": request_id}
               if args:
                   request["arguments"] = args
-              stream.write((json.dumps(request) + "\r\n").encode())
+              stream.write((json.dumps(request) + "\\r\\n").encode())
               while True:
                   response = receive()
                   if response.get("id") == request_id:
@@ -273,8 +269,7 @@ jobs:
                       return response.get("return")
 
           execute("qmp_capabilities", request_id=1)
-          result = execute(command, arguments, request_id=2)
-          print(json.dumps(result))
+          print(json.dumps(execute(command, arguments, request_id=2)))
           sock.close()
           PY
           }
@@ -283,13 +278,12 @@ jobs:
             local label="$1"
             local frame
             frame="$(realpath "artifacts/qemu-boot-screen-${label}.png")"
-            qmp_command screendump "{\"filename\":\"${frame}\",\"format\":\"png\"}" > "artifacts/qmp-screendump-${label}.json"
+            qmp_command screendump "{\\"filename\\":\\"${frame}\\",\\"format\\":\\"png\\"}" > "artifacts/qmp-screendump-${label}.json"
             test -s "artifacts/qemu-boot-screen-${label}.png"
             identify "artifacts/qemu-boot-screen-${label}.png" > "artifacts/qemu-boot-screen-${label}-identify.txt"
             tesseract "artifacts/qemu-boot-screen-${label}.png" "artifacts/qemu-boot-screen-${label}" 2>/dev/null || true
           }
 
-          # TCG emulation is slow. Preserve the two diagnostic checkpoints.
           sleep 60
           capture_frame early
           sleep 120
@@ -297,8 +291,7 @@ jobs:
           qmp_command query-status > artifacts/qemu-query-status.json
           qmp_command query-block > artifacts/qemu-query-block.json
 
-          # The guest agent gives deterministic evidence from inside Linux.
-          # A QEMU process or framebuffer alone is never treated as guest boot.
+          # Wait for a guest-side signal; QEMU being alive is not a boot result.
           python3 - "${qga_socket}" > artifacts/qemu-guest-system-info.txt <<'PY'
           import base64
           import json
@@ -347,6 +340,9 @@ jobs:
           echo "guest_sddm_state=$(systemctl is-active sddm 2>/dev/null)"
           echo "guest_plasmashell_pids=$(pgrep -x plasmashell | paste -sd, -)"
           echo "guest_kwin_wayland_pids=$(pgrep -x kwin_wayland | paste -sd, -)"
+          echo "guest_konsole_path=$(command -v konsole 2>/dev/null)"
+          echo "guest_dolphin_path=$(command -v dolphin 2>/dev/null)"
+          echo "guest_systemsettings_path=$(command -v systemsettings 2>/dev/null)"
           echo "guest_sessions_begin"; loginctl list-sessions --no-legend
           echo "guest_network_begin"; ip -brief address
           echo "guest_storage_begin"; df -h
@@ -374,12 +370,16 @@ jobs:
               raise SystemExit("Guest diagnostic command timed out")
           PY
 
-          grep -q '^guest_os_release_begin
-          if grep -Eiq 'fedora|grub|start.*live|test this media|install to hard drive|plasma|anaconda' artifacts/qemu-boot-ocr.txt; then
-            ocr_marker="found"
-          else
-            ocr_marker="not_found"
-          fi
+          grep -q '^guest_os_release_begin$' artifacts/qemu-guest-system-info.txt
+          grep -q '^guest_sddm_state=active$' artifacts/qemu-guest-system-info.txt
+          grep -Eq '^guest_plasmashell_pids=[0-9]+' artifacts/qemu-guest-system-info.txt
+          grep -Eq '^guest_kwin_wayland_pids=[0-9]+' artifacts/qemu-guest-system-info.txt
+          grep -Eq '^guest_konsole_path=/' artifacts/qemu-guest-system-info.txt
+          grep -Eq '^guest_dolphin_path=/' artifacts/qemu-guest-system-info.txt
+          grep -Eq '^guest_systemsettings_path=/' artifacts/qemu-guest-system-info.txt
+          grep -q '^guest_network_begin$' artifacts/qemu-guest-system-info.txt
+          grep -q '^guest_storage_begin$' artifacts/qemu-guest-system-info.txt
+          grep -q '^guest_memory_begin$' artifacts/qemu-guest-system-info.txt
 
           for label in early late; do
             frame="artifacts/qemu-boot-screen-${label}.png"
@@ -389,18 +389,17 @@ jobs:
             (( width >= 640 && height >= 480 && width <= 4096 && height <= 2160 ))
             (( colors > 1 && bytes > 4096 ))
           done
-
           grep -q '"status"[[:space:]]*:[[:space:]]*"running"' artifacts/qemu-query-status.json
+
           {
             echo "result=PASS"
-            echo "reason=qemu_guest_agent_reports_live_kde_session_and_two_valid_display_frames"
+            echo "reason=guest_agent_confirmed_live_linux_kde_session"
             echo "capture_early_seconds=60"
             echo "capture_late_seconds=180"
-            echo "ocr_marker=${ocr_marker}"
-            echo "ocr_is_advisory=true"
-            echo "This proves the guest agent executed Linux diagnostics and KDE session processes were present; inspect screenshots for desktop usability."
+            echo "Guest-side command execution, SDDM, Plasma, KWin, Konsole, Dolphin, and System Settings checks passed."
             cat artifacts/qemu-query-status.json
           } > "${result_file}"
+          cat artifacts/qemu-guest-system-info.txt
           cat "${result_file}"
           trap - EXIT
           kill "${qemu_pid}" 2>/dev/null || true
@@ -424,359 +423,6 @@ jobs:
             artifacts/qemu-query-status.json
             artifacts/qemu-query-block.json
             artifacts/qemu-guest-system-info.txt
-            artifacts/qemu-stderr.log
-            artifacts/qemu-serial.log
-            artifacts/qemu-boot-screen-early.png
-            artifacts/qemu-boot-screen-late.png
-            artifacts/qemu-boot-screen-early.txt
-            artifacts/qemu-boot-screen-late.txt
-            artifacts/qemu-boot-screen-early-identify.txt
-            artifacts/qemu-boot-screen-late-identify.txt
-            artifacts/qemu-boot-ocr.txt
-            artifacts/qemu-frame-validation.txt
-          if-no-files-found: warn
-          compression-level: 0
-          retention-days: 7
-
-      - name: Enforce guest boot acceptance after evidence upload
-        if: always() && steps.guest_boot.outcome == 'success'
-        shell: bash
-        run: |
-          set -euo pipefail
-          grep -q '^result=PASS$' artifacts/qemu-test-result.txt
- artifacts/qemu-guest-system-info.txt
-          grep -q '^guest_sddm_state=active
-          if grep -Eiq 'fedora|grub|start.*live|test this media|install to hard drive|plasma|anaconda' artifacts/qemu-boot-ocr.txt; then
-            ocr_marker="found"
-          else
-            ocr_marker="not_found"
-          fi
-
-          for label in early late; do
-            frame="artifacts/qemu-boot-screen-${label}.png"
-            read -r width height colors < <(identify -format '%w %h %k' "${frame}")
-            bytes="$(stat -c '%s' "${frame}")"
-            printf 'frame=%s width=%s height=%s colors=%s bytes=%s\\n' "${label}" "${width}" "${height}" "${colors}" "${bytes}" >> artifacts/qemu-frame-validation.txt
-            (( width >= 640 && height >= 480 && width <= 4096 && height <= 2160 ))
-            (( colors > 1 && bytes > 4096 ))
-          done
-
-          grep -q '"status"[[:space:]]*:[[:space:]]*"running"' artifacts/qemu-query-status.json
-          {
-            echo "result=PASS"
-            echo "reason=qemu_running_and_two_valid_display_frames"
-            echo "capture_early_seconds=60"
-            echo "capture_late_seconds=180"
-            echo "ocr_marker=${ocr_marker}"
-            echo "ocr_is_advisory=true"
-            echo "This proves QEMU guest display activity, not a usable Fedora Live desktop."
-            cat artifacts/qemu-query-status.json
-          } > "${result_file}"
-          cat "${result_file}"
-          trap - EXIT
-          kill "${qemu_pid}" 2>/dev/null || true
-          wait "${qemu_pid}" 2>/dev/null || true
-          rm -f "${qmp_socket}"
-
-      - name: Upload ISO and guest diagnostics (even when boot probe fails)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: tinymac-os-iso-diagnostics-${{ github.sha }}
-          path: |
-            artifacts/tinymac-os.iso
-            artifacts/SHA256SUMS
-            artifacts/build-metadata.txt
-            artifacts/iso-file-type.txt
-            artifacts/boot-catalog-report.txt
-            artifacts/base-image-resolution.txt
-            artifacts/OVMF_VARS.fd
-            artifacts/qemu-test-result.txt
-            artifacts/qemu-query-status.json
-            artifacts/qemu-query-block.json
-            artifacts/qemu-stderr.log
-            artifacts/qemu-serial.log
-            artifacts/qemu-boot-screen-early.png
-            artifacts/qemu-boot-screen-late.png
-            artifacts/qemu-boot-screen-early.txt
-            artifacts/qemu-boot-screen-late.txt
-            artifacts/qemu-boot-screen-early-identify.txt
-            artifacts/qemu-boot-screen-late-identify.txt
-            artifacts/qemu-boot-ocr.txt
-            artifacts/qemu-frame-validation.txt
-          if-no-files-found: warn
-          compression-level: 0
-          retention-days: 7
-
-      - name: Enforce guest boot acceptance after evidence upload
-        if: always() && steps.guest_boot.outcome == 'success'
-        shell: bash
-        run: |
-          set -euo pipefail
-          grep -q '^result=PASS$' artifacts/qemu-test-result.txt
- artifacts/qemu-guest-system-info.txt
-          grep -Eq '^guest_plasmashell_pids=[0-9]+' artifacts/qemu-guest-system-info.txt
-          grep -Eq '^guest_kwin_wayland_pids=[0-9]+' artifacts/qemu-guest-system-info.txt
-          grep -q '^guest_network_begin
-          if grep -Eiq 'fedora|grub|start.*live|test this media|install to hard drive|plasma|anaconda' artifacts/qemu-boot-ocr.txt; then
-            ocr_marker="found"
-          else
-            ocr_marker="not_found"
-          fi
-
-          for label in early late; do
-            frame="artifacts/qemu-boot-screen-${label}.png"
-            read -r width height colors < <(identify -format '%w %h %k' "${frame}")
-            bytes="$(stat -c '%s' "${frame}")"
-            printf 'frame=%s width=%s height=%s colors=%s bytes=%s\\n' "${label}" "${width}" "${height}" "${colors}" "${bytes}" >> artifacts/qemu-frame-validation.txt
-            (( width >= 640 && height >= 480 && width <= 4096 && height <= 2160 ))
-            (( colors > 1 && bytes > 4096 ))
-          done
-
-          grep -q '"status"[[:space:]]*:[[:space:]]*"running"' artifacts/qemu-query-status.json
-          {
-            echo "result=PASS"
-            echo "reason=qemu_running_and_two_valid_display_frames"
-            echo "capture_early_seconds=60"
-            echo "capture_late_seconds=180"
-            echo "ocr_marker=${ocr_marker}"
-            echo "ocr_is_advisory=true"
-            echo "This proves QEMU guest display activity, not a usable Fedora Live desktop."
-            cat artifacts/qemu-query-status.json
-          } > "${result_file}"
-          cat "${result_file}"
-          trap - EXIT
-          kill "${qemu_pid}" 2>/dev/null || true
-          wait "${qemu_pid}" 2>/dev/null || true
-          rm -f "${qmp_socket}"
-
-      - name: Upload ISO and guest diagnostics (even when boot probe fails)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: tinymac-os-iso-diagnostics-${{ github.sha }}
-          path: |
-            artifacts/tinymac-os.iso
-            artifacts/SHA256SUMS
-            artifacts/build-metadata.txt
-            artifacts/iso-file-type.txt
-            artifacts/boot-catalog-report.txt
-            artifacts/base-image-resolution.txt
-            artifacts/OVMF_VARS.fd
-            artifacts/qemu-test-result.txt
-            artifacts/qemu-query-status.json
-            artifacts/qemu-query-block.json
-            artifacts/qemu-stderr.log
-            artifacts/qemu-serial.log
-            artifacts/qemu-boot-screen-early.png
-            artifacts/qemu-boot-screen-late.png
-            artifacts/qemu-boot-screen-early.txt
-            artifacts/qemu-boot-screen-late.txt
-            artifacts/qemu-boot-screen-early-identify.txt
-            artifacts/qemu-boot-screen-late-identify.txt
-            artifacts/qemu-boot-ocr.txt
-            artifacts/qemu-frame-validation.txt
-          if-no-files-found: warn
-          compression-level: 0
-          retention-days: 7
-
-      - name: Enforce guest boot acceptance after evidence upload
-        if: always() && steps.guest_boot.outcome == 'success'
-        shell: bash
-        run: |
-          set -euo pipefail
-          grep -q '^result=PASS$' artifacts/qemu-test-result.txt
- artifacts/qemu-guest-system-info.txt
-          grep -q '^guest_storage_begin
-          if grep -Eiq 'fedora|grub|start.*live|test this media|install to hard drive|plasma|anaconda' artifacts/qemu-boot-ocr.txt; then
-            ocr_marker="found"
-          else
-            ocr_marker="not_found"
-          fi
-
-          for label in early late; do
-            frame="artifacts/qemu-boot-screen-${label}.png"
-            read -r width height colors < <(identify -format '%w %h %k' "${frame}")
-            bytes="$(stat -c '%s' "${frame}")"
-            printf 'frame=%s width=%s height=%s colors=%s bytes=%s\\n' "${label}" "${width}" "${height}" "${colors}" "${bytes}" >> artifacts/qemu-frame-validation.txt
-            (( width >= 640 && height >= 480 && width <= 4096 && height <= 2160 ))
-            (( colors > 1 && bytes > 4096 ))
-          done
-
-          grep -q '"status"[[:space:]]*:[[:space:]]*"running"' artifacts/qemu-query-status.json
-          {
-            echo "result=PASS"
-            echo "reason=qemu_running_and_two_valid_display_frames"
-            echo "capture_early_seconds=60"
-            echo "capture_late_seconds=180"
-            echo "ocr_marker=${ocr_marker}"
-            echo "ocr_is_advisory=true"
-            echo "This proves QEMU guest display activity, not a usable Fedora Live desktop."
-            cat artifacts/qemu-query-status.json
-          } > "${result_file}"
-          cat "${result_file}"
-          trap - EXIT
-          kill "${qemu_pid}" 2>/dev/null || true
-          wait "${qemu_pid}" 2>/dev/null || true
-          rm -f "${qmp_socket}"
-
-      - name: Upload ISO and guest diagnostics (even when boot probe fails)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: tinymac-os-iso-diagnostics-${{ github.sha }}
-          path: |
-            artifacts/tinymac-os.iso
-            artifacts/SHA256SUMS
-            artifacts/build-metadata.txt
-            artifacts/iso-file-type.txt
-            artifacts/boot-catalog-report.txt
-            artifacts/base-image-resolution.txt
-            artifacts/OVMF_VARS.fd
-            artifacts/qemu-test-result.txt
-            artifacts/qemu-query-status.json
-            artifacts/qemu-query-block.json
-            artifacts/qemu-stderr.log
-            artifacts/qemu-serial.log
-            artifacts/qemu-boot-screen-early.png
-            artifacts/qemu-boot-screen-late.png
-            artifacts/qemu-boot-screen-early.txt
-            artifacts/qemu-boot-screen-late.txt
-            artifacts/qemu-boot-screen-early-identify.txt
-            artifacts/qemu-boot-screen-late-identify.txt
-            artifacts/qemu-boot-ocr.txt
-            artifacts/qemu-frame-validation.txt
-          if-no-files-found: warn
-          compression-level: 0
-          retention-days: 7
-
-      - name: Enforce guest boot acceptance after evidence upload
-        if: always() && steps.guest_boot.outcome == 'success'
-        shell: bash
-        run: |
-          set -euo pipefail
-          grep -q '^result=PASS$' artifacts/qemu-test-result.txt
- artifacts/qemu-guest-system-info.txt
-          grep -q '^guest_memory_begin
-          if grep -Eiq 'fedora|grub|start.*live|test this media|install to hard drive|plasma|anaconda' artifacts/qemu-boot-ocr.txt; then
-            ocr_marker="found"
-          else
-            ocr_marker="not_found"
-          fi
-
-          for label in early late; do
-            frame="artifacts/qemu-boot-screen-${label}.png"
-            read -r width height colors < <(identify -format '%w %h %k' "${frame}")
-            bytes="$(stat -c '%s' "${frame}")"
-            printf 'frame=%s width=%s height=%s colors=%s bytes=%s\\n' "${label}" "${width}" "${height}" "${colors}" "${bytes}" >> artifacts/qemu-frame-validation.txt
-            (( width >= 640 && height >= 480 && width <= 4096 && height <= 2160 ))
-            (( colors > 1 && bytes > 4096 ))
-          done
-
-          grep -q '"status"[[:space:]]*:[[:space:]]*"running"' artifacts/qemu-query-status.json
-          {
-            echo "result=PASS"
-            echo "reason=qemu_running_and_two_valid_display_frames"
-            echo "capture_early_seconds=60"
-            echo "capture_late_seconds=180"
-            echo "ocr_marker=${ocr_marker}"
-            echo "ocr_is_advisory=true"
-            echo "This proves QEMU guest display activity, not a usable Fedora Live desktop."
-            cat artifacts/qemu-query-status.json
-          } > "${result_file}"
-          cat "${result_file}"
-          trap - EXIT
-          kill "${qemu_pid}" 2>/dev/null || true
-          wait "${qemu_pid}" 2>/dev/null || true
-          rm -f "${qmp_socket}"
-
-      - name: Upload ISO and guest diagnostics (even when boot probe fails)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: tinymac-os-iso-diagnostics-${{ github.sha }}
-          path: |
-            artifacts/tinymac-os.iso
-            artifacts/SHA256SUMS
-            artifacts/build-metadata.txt
-            artifacts/iso-file-type.txt
-            artifacts/boot-catalog-report.txt
-            artifacts/base-image-resolution.txt
-            artifacts/OVMF_VARS.fd
-            artifacts/qemu-test-result.txt
-            artifacts/qemu-query-status.json
-            artifacts/qemu-query-block.json
-            artifacts/qemu-stderr.log
-            artifacts/qemu-serial.log
-            artifacts/qemu-boot-screen-early.png
-            artifacts/qemu-boot-screen-late.png
-            artifacts/qemu-boot-screen-early.txt
-            artifacts/qemu-boot-screen-late.txt
-            artifacts/qemu-boot-screen-early-identify.txt
-            artifacts/qemu-boot-screen-late-identify.txt
-            artifacts/qemu-boot-ocr.txt
-            artifacts/qemu-frame-validation.txt
-          if-no-files-found: warn
-          compression-level: 0
-          retention-days: 7
-
-      - name: Enforce guest boot acceptance after evidence upload
-        if: always() && steps.guest_boot.outcome == 'success'
-        shell: bash
-        run: |
-          set -euo pipefail
-          grep -q '^result=PASS$' artifacts/qemu-test-result.txt
- artifacts/qemu-guest-system-info.txt
-
-          cat artifacts/qemu-boot-screen-early.txt artifacts/qemu-boot-screen-late.txt 2>/dev/null > artifacts/qemu-boot-ocr.txt || true
-          if grep -Eiq 'fedora|grub|start.*live|test this media|install to hard drive|plasma|anaconda' artifacts/qemu-boot-ocr.txt; then
-            ocr_marker="found"
-          else
-            ocr_marker="not_found"
-          fi
-
-          for label in early late; do
-            frame="artifacts/qemu-boot-screen-${label}.png"
-            read -r width height colors < <(identify -format '%w %h %k' "${frame}")
-            bytes="$(stat -c '%s' "${frame}")"
-            printf 'frame=%s width=%s height=%s colors=%s bytes=%s\\n' "${label}" "${width}" "${height}" "${colors}" "${bytes}" >> artifacts/qemu-frame-validation.txt
-            (( width >= 640 && height >= 480 && width <= 4096 && height <= 2160 ))
-            (( colors > 1 && bytes > 4096 ))
-          done
-
-          grep -q '"status"[[:space:]]*:[[:space:]]*"running"' artifacts/qemu-query-status.json
-          {
-            echo "result=PASS"
-            echo "reason=qemu_running_and_two_valid_display_frames"
-            echo "capture_early_seconds=60"
-            echo "capture_late_seconds=180"
-            echo "ocr_marker=${ocr_marker}"
-            echo "ocr_is_advisory=true"
-            echo "This proves QEMU guest display activity, not a usable Fedora Live desktop."
-            cat artifacts/qemu-query-status.json
-          } > "${result_file}"
-          cat "${result_file}"
-          trap - EXIT
-          kill "${qemu_pid}" 2>/dev/null || true
-          wait "${qemu_pid}" 2>/dev/null || true
-          rm -f "${qmp_socket}"
-
-      - name: Upload ISO and guest diagnostics (even when boot probe fails)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: tinymac-os-iso-diagnostics-${{ github.sha }}
-          path: |
-            artifacts/tinymac-os.iso
-            artifacts/SHA256SUMS
-            artifacts/build-metadata.txt
-            artifacts/iso-file-type.txt
-            artifacts/boot-catalog-report.txt
-            artifacts/base-image-resolution.txt
-            artifacts/OVMF_VARS.fd
-            artifacts/qemu-test-result.txt
-            artifacts/qemu-query-status.json
-            artifacts/qemu-query-block.json
             artifacts/qemu-stderr.log
             artifacts/qemu-serial.log
             artifacts/qemu-boot-screen-early.png
