@@ -260,7 +260,7 @@ jobs:
               request = {"execute": name, "id": request_id}
               if args:
                   request["arguments"] = args
-              stream.write((json.dumps(request) + "\\r\\n").encode())
+              stream.write((json.dumps(request) + "\r\n").encode())
               while True:
                   response = receive()
                   if response.get("id") == request_id:
@@ -278,7 +278,7 @@ jobs:
             local label="$1"
             local frame
             frame="$(realpath "artifacts/qemu-boot-screen-${label}.png")"
-            qmp_command screendump "{\\"filename\\":\\"${frame}\\",\\"format\\":\\"png\\"}" > "artifacts/qmp-screendump-${label}.json"
+            qmp_command screendump "{\"filename\":\"${frame}\",\"format\":\"png\"}" > "artifacts/qmp-screendump-${label}.json"
             test -s "artifacts/qemu-boot-screen-${label}.png"
             identify "artifacts/qemu-boot-screen-${label}.png" > "artifacts/qemu-boot-screen-${label}-identify.txt"
             tesseract "artifacts/qemu-boot-screen-${label}.png" "artifacts/qemu-boot-screen-${label}" 2>/dev/null || true
@@ -309,7 +309,7 @@ jobs:
               payload = {"execute": command}
               if arguments is not None:
                   payload["arguments"] = arguments
-              stream.write((json.dumps(payload) + "\\n").encode())
+              stream.write((json.dumps(payload) + "\n").encode())
               while True:
                   line = stream.readline()
                   if not line:
@@ -385,7 +385,7 @@ jobs:
             frame="artifacts/qemu-boot-screen-${label}.png"
             read -r width height colors < <(identify -format '%w %h %k' "${frame}")
             bytes="$(stat -c '%s' "${frame}")"
-            printf 'frame=%s width=%s height=%s colors=%s bytes=%s\\n' "${label}" "${width}" "${height}" "${colors}" "${bytes}" >> artifacts/qemu-frame-validation.txt
+            printf 'frame=%s width=%s height=%s colors=%s bytes=%s\n' "${label}" "${width}" "${height}" "${colors}" "${bytes}" >> artifacts/qemu-frame-validation.txt
             (( width >= 640 && height >= 480 && width <= 4096 && height <= 2160 ))
             (( colors > 1 && bytes > 4096 ))
           done
