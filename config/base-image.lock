@@ -2,4 +2,4 @@
 # Update this digest only through a reviewed change after checking the upstream tag.
 BASE_IMAGE=ghcr.io/blue-build/base-images/fedora-kinoite
 IMAGE_VERSION=45
-BASE_IMAGE_DIGEST=sha256:eb3ca26dcd28aca03f82d7556fb8cd65560bcd4ea12cb80cee89c6a3cdd3617e
+BASE_IMAGE_DIGEST=sha256:2bf1f2d84f0e99ce779e51ff4c1041793136f50cb4089556413a948746c9cd7a
